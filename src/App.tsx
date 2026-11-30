@@ -39,7 +39,7 @@ import {
 } from "./utils";
 import AuthPage, { type AuthCredentials } from "./components/AuthPage";
 import ProfilePage from "./pages/ProfilePage";
-import AboutPage from "./pages/AboutPage";
+import AboutPageCards from "./pages/AboutPageCards";
 import DownloadPage from "./pages/DownloadPage";
 import PasswordChangePage from "./pages/PasswordChangePage";
 import { supabase } from "./lib/supabase";
@@ -1231,7 +1231,7 @@ function App() {
             ownerId={currentUser.id}
             profile={currentProfile}
           />
-        ) : aboutOpen ? <AboutPage /> : profileViewId ? viewedProfile ? (
+        ) : aboutOpen ? <AboutPageCards /> : profileViewId ? viewedProfile ? (
           <ProfilePage
             profile={viewedProfile}
             isOwnProfile={profileViewId === currentUser.id}

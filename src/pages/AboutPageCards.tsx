@@ -1,0 +1,83 @@
+import {
+  BookOpen,
+  FileText,
+  Link2,
+  ListMusic,
+  Music2,
+  Palette,
+  Piano,
+} from "lucide-react";
+
+export default function AboutPageCards() {
+  return (
+    <div className="content library-page download-page about-card-page">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow muted-eyebrow">ABOUT THE PROJECT</div>
+          <h1>About Soundtracker</h1>
+          <p>A place to keep track of the music and stories you love.</p>
+        </div>
+      </div>
+
+      <section className="download-card">
+        <div className="download-card-copy">
+          <div className="download-card-icon"><Music2 size={22} /></div>
+          <div>
+            <h2>About the project</h2>
+            <p>
+              I like writing and listening to movie, tv, and, videogame soundtracks. So I made this app as a better way to keep track of them.
+            </p>
+            <p>
+              I made this app as a final project for one of my CS classes. Almost all the coding was done by ChatGPT Codex. The app itself contains no AI features.
+            </p>
+            <p>
+              I'm using the free tier of Supabase and Cloudflare for this so there's not much storage. If this thing gets popular and I can make enough money from it I'd like to upgrade so more people can use it.
+            </p>
+            <p>I hope this helps you make something cool :)</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="download-differences about-features-section">
+        <h2>What Soundtracker can do</h2>
+        <p className="about-feature-intro">
+          Soundtracker is a place to develop your own soundtracks or analyze other people's soundtracks.
+        </p>
+        <div className="download-difference-grid">
+          <article>
+            <BookOpen size={19} />
+            <h3>Soundtrack contents</h3>
+            <p>Every soundtrack has story items (characters, settings, themes, other), leitmotifs, and a tracklist. Each has its own details page with more information and links to related items.</p>
+          </article>
+          <article>
+            <Palette size={19} />
+            <h3>Color coding</h3>
+            <p>Soundtracks and story items can all be color coded.</p>
+          </article>
+          <article>
+            <Piano size={19} />
+            <h3>Keys and instruments</h3>
+            <p>Story items can have associated key signatures and instruments.</p>
+          </article>
+          <article>
+            <Link2 size={19} />
+            <h3>Leitmotif references</h3>
+            <p>Leitmotifs can reference and be referenced by other leitmotifs.</p>
+          </article>
+          <article>
+            <ListMusic size={19} />
+            <h3>Track details</h3>
+            <p>Tracks can specify when and how leitmotifs appear.</p>
+          </article>
+          <article>
+            <FileText size={19} />
+            <h3>Import and export</h3>
+            <p>Soundtracks can be saved locally by exporting and importing them as .md files.</p>
+          </article>
+        </div>
+      </section>
+
+      <footer className="page-footer">Soundtracker <span>·</span> Your music, connected to the story.</footer>
+    </div>
+  );
+}

@@ -1209,6 +1209,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   margin-bottom: 16px;
 }
 
+.about-card-page .download-card-copy > div:last-child {
+  display: grid;
+  gap: 12px;
+}
+
+.about-card-page .download-card-copy p {
+  margin: 0;
+}
+
+.about-features-section .about-feature-intro {
+  max-width: 850px;
+  margin: -4px 0 16px;
+  color: #62625e;
+}
+
 .download-difference-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
