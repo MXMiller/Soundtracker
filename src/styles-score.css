@@ -291,15 +291,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   transition: transform .18s, box-shadow .18s;
 }
 
-.soundtrack-card::before {
-  content: "";
-  position: absolute;
-  inset: 5px -5px -5px 5px;
-  border: 1px solid #cfc7b8;
-  pointer-events: none;
-  z-index: -1;
-}
-
 .soundtrack-card:hover {
   transform: translateY(-3px) rotate(-.15deg);
   box-shadow: var(--shadow);
