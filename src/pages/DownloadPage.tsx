@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Download, Globe2, HardDrive, LockKeyhole, Share2 } from "lucide-react";
+import { Check, Download, Globe2, HardDrive } from "lucide-react";
 import type { Soundtrack } from "../types";
 import type { UserProfile } from "../types/supabase";
 
@@ -178,8 +178,8 @@ export default function DownloadPage({
           <div>
             <h2>Offline app</h2>
             <p>
-              Download one HTML file containing the Soundtracker app and a local copy of each of your {ownedSoundtracks.length} soundtracks.
-              Open it in a modern web browser to import them automatically. Your edits stay on this device; external listening links still need internet access to play.
+              Download one HTML file containing the Soundtracker app and a local copy of all your soundtracks.
+              Open it in a modern web browser to import them automatically and use Soundtracker offline. 
             </p>
           </div>
         </div>
@@ -197,22 +197,21 @@ export default function DownloadPage({
           <article>
             <Globe2 size={19} />
             <h3>Web app</h3>
-            <p>Sign in to sync your work on any device. Explore public soundtracks and open soundtracks that other people share with you.</p>
+            <ul>
+              <li>Sign in to sync your soundtracks across devices.</li>
+              <li>Explore public soundtracks and view soundtracks shared with you.</li>
+              <li>Share your own soundtracks with other people.</li>
+            </ul>
           </article>
           <article>
             <HardDrive size={19} />
             <h3>Offline app</h3>
-            <p>No account or internet connection is needed. The app looks and works like Soundtracker, and saves your soundtracks on this device.</p>
-          </article>
-          <article>
-            <LockKeyhole size={19} />
-            <h3>Your local library</h3>
-            <p>Your downloaded soundtracks become private local copies. Changes stay on this device and do not sync back to the web app.</p>
-          </article>
-          <article>
-            <Share2 size={19} />
-            <h3>Online-only features</h3>
-            <p>The offline app cannot explore other people's soundtracks, access soundtracks shared with you, or share your own soundtracks.</p>
+            <ul>
+              <li>No account or internet connection needed.</li>
+              <li>Soundtracks are stored privately on your device; edits do not sync back to the web app.</li>
+              <li>Exploring, opening shared soundtracks, and sharing are unavailable.</li>
+              <li>External listening links still need internet.</li>
+            </ul>
           </article>
         </div>
       </section>

@@ -1239,6 +1239,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-weight: 500;
 }
 
+.download-difference-grid ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-left: 21px;
+  color: #62625e;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
 .download-spinner {
   width: 15px;
   height: 15px;
