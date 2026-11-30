@@ -51,8 +51,8 @@ type Interaction =
   | { kind: "pan"; pointerId: number; start: Point; origin: Point }
   | { kind: "link"; pointerId: number; nodeKey: string };
 
-const NODE_WIDTH = 300;
-const NODE_HEIGHT = 112;
+const NODE_WIDTH = 350;
+const NODE_HEIGHT = 150;
 const MIN_ZOOM = 0.01;
 const MAX_ZOOM = 1.8;
 const BOARD_FIT_PADDING = 12;
