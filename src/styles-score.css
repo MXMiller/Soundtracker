@@ -1139,6 +1139,19 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-family: inherit;
 }
 
+.about-page ul {
+  margin: 0;
+  padding-left: 1.25em;
+  color: #686962;
+  font-family: inherit;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.about-page li {
+  margin-bottom: 1em;
+}
+
 #root p {
   font-size: 20px !important;
   line-height: 1.35 !important;

@@ -21,23 +21,21 @@ export default function AboutPage() {
           </p>
           <h2>Features</h2>
           <p>
-            Users can develop their own soundtracks or analyze other peoples soundtracks. 
+            Soundtracker is a place to develop your own soundtracks or analyze other peoples soundtracks.
             <br /><br />
-            Soundtracks have story items (characters, settings, themes, other), leitmotifs, and a tracklist.
-            All of these have their own details page with links to things they're related to, like a characters  
-            page having a link to that characters theme. 
+            Every soundtrack has story items (characters, settings, themes, other), leitmotifs, and a tracklist. 
+            Each of these have their own details page with more info and links to other story items they're realted to. 
+            For example, a characters page maight have a link to that characers leitmotif. 
             <br /><br />
-            Soundtracks, story items, and leitmotifs can be color-coded. 
+            Soundtracks and story items can all be color coded. 
             <br /><br />
-            Story items can have associated key signatures and instruments. 
+            Story items can have assocaited key signatures and instruments. 
             <br /><br />
-            Leitmotifs can reference or be referenced by other leitmotifs. 
+            Leitmotifs can reference and be referenced by other leitmotifs. 
             <br /><br />
-            Soundtracks and individual tracks can have links to where you can listen to them, like a youtube or spotify link. 
+            Tracks can specifiy when/how leitmotifs appear. 
             <br /><br />
-            You can specifiy when/how different leitmotifs appear in a track. 
-            <br /><br />
-            Soundtracks can be saved and transferred locally by importing and exporting them as .md files. 
+            Soundtracks can be saved locally by exporting and importing them as .md files. 
           </p>
         </div>
       </div>
