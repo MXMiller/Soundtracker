@@ -3,7 +3,6 @@ import {
   AudioLines,
   BookOpen,
   ChevronRight,
-  Disc3,
   Heart,
   Layers3,
   MoreHorizontal,
@@ -143,7 +142,7 @@ export function SoundtrackCard({
         </p>
         <div className="card-bottom">
           <span>
-            <Disc3 size={14} />
+            <AudioLines size={14} />
             {item.tracks.length} tracks
           </span>
           <span>
@@ -233,7 +232,7 @@ export function StoryCard({
           {item.motifIds.slice(0, 2).map((id) => {
             const motif = active.leitmotifs.find((m) => m.id === id);
             return <span key={id} style={{ color: motif?.nameColor }}>
-              <AudioLines size={12} />
+              <Music2 size={12} />
               {motif?.name || "Leitmotif"}
             </span>;
           })}
@@ -412,7 +411,7 @@ export function TrackCard({
           onOpen();
         }}
       >
-        <Music2 size={18} />
+        <AudioLines size={18} />
       </button>
       <div className="track-info">
         <button

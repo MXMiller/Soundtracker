@@ -3,7 +3,6 @@ import {
   AudioLines,
   BookOpen,
   Clock3,
-  Disc3,
   ExternalLink,
   FileDown,
   Heart,
@@ -144,10 +143,13 @@ export default function SoundtrackPage({
               <Clock3 size={14} /> Updated {niceDate(soundtrack.updatedAt)}
             </span>
             <span>
-              <Music2 size={14} /> {soundtrack.tracks.length} tracks
+              <BookOpen size={14} /> {soundtrack.storyItems.length} story items
             </span>
             <span>
-              <BookOpen size={14} /> {soundtrack.storyItems.length} story items
+              <Music2 size={14} /> {soundtrack.leitmotifs.length} leitmotifs
+            </span>
+            <span>
+              <AudioLines size={14} /> {soundtrack.tracks.length} tracks
             </span>
           </div>
         </div>
@@ -198,21 +200,19 @@ export default function SoundtrackPage({
           className={section === "story" ? "active" : ""}
           onClick={() => onChangeSection("story")}
         >
-          <BookOpen size={16} /> Story Items{" "}
-          <span>{soundtrack.storyItems.length}</span>
+          <BookOpen size={16} /> Story Items
         </button>
         <button
           className={section === "motifs" ? "active" : ""}
           onClick={() => onChangeSection("motifs")}
         >
-          <AudioLines size={16} /> Leitmotifs{" "}
-          <span>{soundtrack.leitmotifs.length}</span>
+          <Music2 size={16} /> Leitmotifs
         </button>
         <button
           className={section === "tracks" ? "active" : ""}
           onClick={() => onChangeSection("tracks")}
         >
-          <Disc3 size={16} /> Tracklist <span>{soundtrack.tracks.length}</span>
+          <AudioLines size={16} /> Tracklist
         </button>
       </div>
 

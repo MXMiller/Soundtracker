@@ -3,8 +3,8 @@ import {
   ArrowRight,
   AudioLines,
   BookOpen,
-  Disc3,
   ExternalLink,
+  Music2,
   Pencil,
   Trash2,
 } from "lucide-react";
@@ -127,9 +127,9 @@ export function EntityDetailContent({
           {isStory ? (
             <BookOpen size={34} style={{ color: bannerLine }} />
           ) : isMotif ? (
-            <AudioLines size={34} style={{ color: bannerLine }} />
+            <Music2 size={34} style={{ color: bannerLine }} />
           ) : (
-            <Disc3 size={34} style={{ color: bannerLine }} />
+            <AudioLines size={34} style={{ color: bannerLine }} />
           )}
         </div>
         <div className="entity-page-intro">
@@ -221,14 +221,14 @@ export function EntityDetailContent({
               title="Associated leitmotifs"
               empty="No leitmotifs linked yet"
               rows={relatedMotifs as Leitmotif[]}
-              icon={<AudioLines size={15} />}
+              icon={<Music2 size={15} />}
               onClick={onNavigate}
             />
             <RelatedBlock
               title="Associated tracks"
               empty="No tracks linked yet"
               rows={linkedTracks}
-              icon={<Disc3 size={15} />}
+              icon={<AudioLines size={15} />}
               onClick={onNavigate}
             />
           </div>
@@ -246,21 +246,21 @@ export function EntityDetailContent({
               title="References"
               empty="This motif is an original theme"
               rows={linkedParents}
-              icon={<AudioLines size={15} />}
+              icon={<Music2 size={15} />}
               onClick={onNavigate}
             />
             <RelatedBlock
               title="Referenced by"
               empty="No other leitmotifs are derived from this one yet"
               rows={linkedChildren}
-              icon={<AudioLines size={15} />}
+              icon={<Music2 size={15} />}
               onClick={onNavigate}
             />
             <RelatedBlock
               title="Appears in tracks"
               empty="Not associated with any tracks yet"
               rows={appearances.map((item) => item.track)}
-              icon={<Disc3 size={15} />}
+              icon={<AudioLines size={15} />}
               onClick={onNavigate}
             />
             {appearances.map(({ track, a }) => (
@@ -301,7 +301,7 @@ export function EntityDetailContent({
                           style={{ "--related-item-color": motif.nameColor || "#292929" } as CSSProperties}
                           onClick={() => onNavigate(motif)}
                         >
-                          <AudioLines size={15} />
+                          <Music2 size={15} />
                           <span style={{ color: motif.nameColor }}>{motif.name}</span>
                           <ArrowRight size={13} />
                         </button>

@@ -240,7 +240,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 .stats-strip {
-  background-image: repeating-linear-gradient(to bottom, transparent 0 29px, #9da3a022 30px, transparent 31px);
+  background-image: none;
 }
 
 .stats-strip>div {
@@ -470,6 +470,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-size: 16px;
 }
 
+.hero-info .external-resource {
+  margin-bottom: 0;
+}
+
 .hero-meta svg {
   color: #9c4439;
 }
@@ -583,7 +587,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .entity-body {
   padding: 14px 16px 15px;
-  background: repeating-linear-gradient(to bottom, #fffdf7 0 27px, #b7c0c51a 28px, #fffdf7 29px);
+  background: #fff;
 }
 
 .type-label {
@@ -1423,7 +1427,7 @@ body, .main-area {
 }
 
 .stats-strip {
-  background-image: repeating-linear-gradient(to bottom, transparent 0 29px, #11111112 30px, transparent 31px);
+  background-image: none;
 }
 
 .stat-icon.rose, .stat-icon.lavender, .stat-icon.sage {
