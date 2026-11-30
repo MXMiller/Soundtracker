@@ -1,8 +1,10 @@
 export type Visibility = 'open' | 'public' | 'private'
 export type StoryType = 'Character' | 'Setting' | 'Theme' | 'Other'
 export type ViewPage = 'library' | 'explore' | 'favorites' | 'shared'
-export type SoundtrackSection = 'story' | 'motifs' | 'tracks'
+export type SoundtrackSection = 'story' | 'motifs' | 'tracks' | 'board'
 export type ModalType = 'soundtrack' | 'story' | 'motif' | 'track' | 'import' | 'share' | null
+export type BoardNodeKind = 'story' | 'motif' | 'track'
+export type BoardPositions = Record<string, { x: number; y: number }>
 
 export interface StoryItem {
   id: string
@@ -69,6 +71,9 @@ export interface Soundtrack {
   storyItems: StoryItem[]
   leitmotifs: Leitmotif[]
   tracks: Track[]
+  boardPositions?: BoardPositions
+  boardLayoutVersion?: number
+  boardEdgeLabels?: Record<string, string>
 }
 
 export type SoundtrackEntity = StoryItem | Leitmotif | Track

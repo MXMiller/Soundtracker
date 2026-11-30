@@ -8,16 +8,18 @@ import {
   Heart,
   MoreHorizontal,
   Music2,
+  Workflow,
   Plus,
   Share2,
   Trash2,
 } from "lucide-react";
 import type { CSSProperties } from "react";
-import type { Soundtrack, SoundtrackEntity, SoundtrackSection } from "../types";
+import type { BoardNodeKind, BoardPositions, Soundtrack, SoundtrackEntity, SoundtrackSection } from "../types";
 import { contrastingInk, niceDate, exportMarkdown } from "../utils";
 import StoryItemsPage from "./StoryItemsPage";
 import LeitmotifsPage from "./LeitmotifsPage";
 import TracksPage from "./TracksPage";
+import WhiteboardPage from "./WhiteboardPage";
 
 interface SoundtrackPageProps {
   soundtrack: Soundtrack;
@@ -41,6 +43,9 @@ interface SoundtrackPageProps {
   onReorderTracks: (orderedTrackIds: string[]) => void;
   onReorderStoryItems: (orderedStoryItemIds: string[]) => void;
   onReorderLeitmotifs: (orderedLeitmotifIds: string[]) => void;
+  onAssociateBoardNodes: (source: { id: string; kind: BoardNodeKind }, target: { id: string; kind: BoardNodeKind }) => boolean;
+  onSaveBoardPositions: (positions: BoardPositions) => void;
+  onSetBoardEdgeLabel: (edgeKey: string, label: string) => void;
 }
 
 const sectionHeading: Record<
@@ -66,6 +71,12 @@ const sectionHeading: Record<
     description: "Follow each track and discover the themes woven through it.",
     addLabel: "track",
   },
+  board: {
+    eyebrow: "SOUNDTRACK RELATIONSHIP MAP",
+    title: "Whiteboard",
+    description: "Arrange the soundtrack's items and map how they connect.",
+    addLabel: "item",
+  },
 };
 
 export default function SoundtrackPage({
@@ -90,6 +101,9 @@ export default function SoundtrackPage({
   onReorderTracks,
   onReorderStoryItems,
   onReorderLeitmotifs,
+  onAssociateBoardNodes,
+  onSaveBoardPositions,
+  onSetBoardEdgeLabel,
 }: SoundtrackPageProps) {
   const heading = sectionHeading[section];
 
@@ -216,6 +230,12 @@ export default function SoundtrackPage({
         >
           <AudioLines size={16} /> Tracklist
         </button>
+        <button
+          className={section === "board" ? "active" : ""}
+          onClick={() => onChangeSection("board")}
+        >
+          <Workflow size={16} /> Whiteboard
+        </button>
       </div>
 
       <div className="section-heading">
@@ -224,7 +244,7 @@ export default function SoundtrackPage({
           <h2>{heading.title}</h2>
           <p>{heading.description}</p>
         </div>
-        {canEdit && (
+        {canEdit && section !== "board" && (
           <button
             className="button button-primary"
             onClick={() => onAddEntity(section)}
@@ -234,7 +254,16 @@ export default function SoundtrackPage({
         )}
       </div>
 
-      <section className="entity-grid">
+      {section === "board" ? (
+        <WhiteboardPage
+          soundtrack={soundtrack}
+          canEdit={canEdit}
+          onOpenEntity={onOpenEntity}
+          onAssociate={onAssociateBoardNodes}
+          onSavePositions={onSaveBoardPositions}
+          onSetEdgeLabel={onSetBoardEdgeLabel}
+        />
+      ) : <section className="entity-grid">
         {section === "story" && (
           <StoryItemsPage
             soundtrack={soundtrack}
@@ -268,7 +297,7 @@ export default function SoundtrackPage({
             onReorder={onReorderTracks}
           />
         )}
-      </section>
+      </section>}
 
       <footer className="page-footer">
         Soundtracker <span>·</span> Keep the music connected to the story.

@@ -20,7 +20,7 @@ import type {
   Track,
   ViewPage,
 } from "../types";
-import { contrastingInk, contrastingStaffLine } from "../utils";
+import { contrastingInk, contrastingStaffLine, getStoryItemIcon } from "../utils";
 import { niceDate } from "../utils";
 import { Fragment } from "react";
 type Entity = SoundtrackEntity;
@@ -322,8 +322,9 @@ export function MotifCard({
         <div className="entity-tags">
           {item.storyItemIds.slice(0, 2).map((id) => {
             const story = active.storyItems.find((s) => s.id === id);
+            const StoryIcon = story ? getStoryItemIcon(story.type) : BookOpen;
             return <span key={id} style={{ color: story?.nameColor }}>
-              <BookOpen size={12} />
+              <StoryIcon size={12} />
               {story?.name || "Story item"}
             </span>;
           })}
@@ -496,12 +497,14 @@ export function RelatedBlock({
   empty,
   rows,
   icon,
+  getIcon,
   onClick,
 }: {
   title: string;
   empty: string;
   rows: Entity[];
   icon: React.ReactNode;
+  getIcon?: (entity: Entity) => React.ReactNode;
   onClick: (entity: Entity) => void;
 }) {
   return (
@@ -518,7 +521,7 @@ export function RelatedBlock({
                 "--related-item-color": row.nameColor || "#292929",
               } as CSSProperties}
             >
-              {icon}
+              {getIcon?.(row) ?? icon}
               {row.name}
               <ChevronRight size={13} />
             </button>

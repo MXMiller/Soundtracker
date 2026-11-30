@@ -1,4 +1,5 @@
 import { currentUser, initialSoundtracks } from "./data";
+import { BookOpen, Lightbulb, MapPin, UserRound, type LucideIcon } from "lucide-react";
 import type {
   Soundtrack,
   StoryType,
@@ -7,6 +8,13 @@ import type {
 } from "./types";
 
 export const STORE_KEY = "soundtracker-local-v1";
+
+export function getStoryItemIcon(type: StoryType): LucideIcon {
+  if (type === "Character") return UserRound;
+  if (type === "Setting") return MapPin;
+  if (type === "Theme") return Lightbulb;
+  return BookOpen;
+}
 
 function colorLuminance(color: string): number {
   const hex = color.trim().replace(/^#/, "");

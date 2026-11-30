@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import type {
+  BoardNodeKind,
+  BoardPositions,
   Leitmotif,
   ModalType,
   Soundtrack,
@@ -177,6 +179,7 @@ function App() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [profileViewId, setProfileViewId] = useState<string | null>(null);
   const [profileReturnId, setProfileReturnId] = useState<string | null>(null);
+  const [detailReturnSection, setDetailReturnSection] = useState<Section | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
@@ -458,7 +461,7 @@ function App() {
       target: "soundtrack",
     });
     if (detail) {
-      const firstSection = detailHistory[0]?.section || section;
+      const firstSection = detailReturnSection || detailHistory[0]?.section || section;
       breadcrumbItems.push({
         label: sectionTitle(firstSection),
         kind: "context",
@@ -559,6 +562,81 @@ function App() {
           : item,
       ),
     );
+  }
+  function associateBoardNodes(
+    source: { id: string; kind: BoardNodeKind },
+    target: { id: string; kind: BoardNodeKind },
+  ): boolean {
+    if (!active || source.id === target.id) return false;
+
+    if (source.kind === "story" && target.kind === "motif" || source.kind === "motif" && target.kind === "story") {
+      const storyId = source.kind === "story" ? source.id : target.id;
+      const motifId = source.kind === "motif" ? source.id : target.id;
+      const story = active.storyItems.find((item) => item.id === storyId);
+      const motif = active.leitmotifs.find((item) => item.id === motifId);
+      if (!story || !motif || (story.motifIds || []).includes(motifId) || (motif.storyItemIds || []).includes(storyId)) return false;
+      patchActive((item) => ({
+        ...item,
+        storyItems: item.storyItems.map((row) => row.id === storyId ? { ...row, motifIds: [...(row.motifIds || []), motifId] } : row),
+        leitmotifs: item.leitmotifs.map((row) => row.id === motifId ? { ...row, storyItemIds: [...(row.storyItemIds || []), storyId] } : row),
+      }));
+      showToast("Story item linked to leitmotif");
+      return true;
+    }
+
+    if (source.kind === "story" && target.kind === "track" || source.kind === "track" && target.kind === "story") {
+      const storyId = source.kind === "story" ? source.id : target.id;
+      const trackId = source.kind === "track" ? source.id : target.id;
+      const story = active.storyItems.find((item) => item.id === storyId);
+      if (!story || !active.tracks.some((item) => item.id === trackId) || (story.trackIds || []).includes(trackId)) return false;
+      patchActive((item) => ({
+        ...item,
+        storyItems: item.storyItems.map((row) => row.id === storyId ? { ...row, trackIds: [...(row.trackIds || []), trackId] } : row),
+      }));
+      showToast("Story item linked to track");
+      return true;
+    }
+
+    if (source.kind === "motif" && target.kind === "track" || source.kind === "track" && target.kind === "motif") {
+      const trackId = source.kind === "track" ? source.id : target.id;
+      const motifId = source.kind === "motif" ? source.id : target.id;
+      const track = active.tracks.find((item) => item.id === trackId);
+      if (!track || !active.leitmotifs.some((item) => item.id === motifId) || (track.motifAppearances || []).some((link) => link.leitmotifId === motifId)) return false;
+      patchActive((item) => ({
+        ...item,
+        tracks: item.tracks.map((row) => row.id === trackId
+          ? { ...row, motifAppearances: [...(row.motifAppearances || []), { leitmotifId: motifId, appearances: [] }] }
+          : row),
+      }));
+      showToast("Track linked to leitmotif");
+      return true;
+    }
+
+    if (source.kind === "motif" && target.kind === "motif") {
+      const motif = active.leitmotifs.find((item) => item.id === source.id);
+      if (!motif || !active.leitmotifs.some((item) => item.id === target.id) || (motif.derivedFromIds || []).includes(target.id)) return false;
+      patchActive((item) => ({
+        ...item,
+        leitmotifs: item.leitmotifs.map((row) => row.id === source.id ? { ...row, derivedFromIds: [...(row.derivedFromIds || []), target.id] } : row),
+      }));
+      showToast("Leitmotif reference added");
+      return true;
+    }
+
+    return false;
+  }
+  function saveBoardPositions(positions: BoardPositions) {
+    patchActive((item) => ({ ...item, boardPositions: positions, boardLayoutVersion: 2 }));
+  }
+  function saveBoardEdgeLabel(edgeKey: string, label: string) {
+    const cleanLabel = label.trim();
+    patchActive((item) => {
+      const boardEdgeLabels = { ...(item.boardEdgeLabels || {}) };
+      if (cleanLabel) boardEdgeLabels[edgeKey] = cleanLabel;
+      else delete boardEdgeLabels[edgeKey];
+      return { ...item, boardEdgeLabels };
+    });
+    showToast(cleanLabel ? "Association label saved" : "Association label reset");
   }
   function reorderTracks(orderedTrackIds: string[]) {
     patchActive((item) => {
@@ -987,6 +1065,7 @@ function App() {
 
   function openEntity(entity: Entity) {
     setDetailHistory([]);
+    setDetailReturnSection(section === "board" ? "board" : null);
     setDetail(entity);
     setSection(sectionForEntity(entity));
   }
@@ -1006,6 +1085,10 @@ function App() {
     if (!previous) {
       setDetail(null);
       setDetailHistory([]);
+      if (detailReturnSection) {
+        setSection(detailReturnSection);
+        setDetailReturnSection(null);
+      }
       return;
     }
     setDetail(previous.entity);
@@ -1022,12 +1105,14 @@ function App() {
     if (item.target === "soundtrack") {
       setDetail(null);
       setDetailHistory([]);
+      setDetailReturnSection(null);
       setSection("story");
       return;
     }
     if (item.target === "section" && item.section) {
       setDetail(null);
       setDetailHistory([]);
+      setDetailReturnSection(null);
       setSection(item.section);
       return;
     }
@@ -1044,6 +1129,7 @@ function App() {
     if (!createdItemNotice) return;
     setAboutOpen(false);
     setDownloadOpen(false);
+    setDetailReturnSection(null);
     setProfileViewId(null);
     setProfileReturnId(null);
     setActiveId(createdItemNotice.soundtrackId);
@@ -1057,6 +1143,7 @@ function App() {
   function openProfile(userId: string) {
     setAboutOpen(false);
     setDownloadOpen(false);
+    setDetailReturnSection(null);
     setProfileReturnId(null);
     setProfileViewId(userId);
     setPage(userId === currentUser.id ? "library" : "explore");
@@ -1069,6 +1156,7 @@ function App() {
   function openWorkspacePage(nextPage: Page) {
     setAboutOpen(false);
     setDownloadOpen(false);
+    setDetailReturnSection(null);
     setProfileViewId(null);
     setProfileReturnId(null);
     setPage(nextPage);
@@ -1080,6 +1168,7 @@ function App() {
 
   function openAboutPage() {
     setDownloadOpen(false);
+    setDetailReturnSection(null);
     setAboutOpen(true);
     setProfileViewId(null);
     setProfileReturnId(null);
@@ -1092,6 +1181,7 @@ function App() {
   function openDownloadPage() {
     setDownloadOpen(true);
     setAboutOpen(false);
+    setDetailReturnSection(null);
     setProfileViewId(null);
     setProfileReturnId(null);
     setActiveId(null);
@@ -1262,6 +1352,9 @@ function App() {
           onReorderSoundtracks={reorderLibrarySoundtracks}
           onReorderStoryItems={(ids) => reorderItems("story", ids)}
           onReorderLeitmotifs={(ids) => reorderItems("motifs", ids)}
+          onAssociateBoardNodes={associateBoardNodes}
+          onSaveBoardPositions={saveBoardPositions}
+          onSetBoardEdgeLabel={saveBoardEdgeLabel}
           active={active}
           detail={detail}
           section={section}
@@ -1276,6 +1369,7 @@ function App() {
           onOpenSoundtrack={(item) => {
             setProfileReturnId(null);
             setProfileViewId(null);
+            setDetailReturnSection(null);
             setActiveId(item.id);
             setSection("story");
             setDetail(null);
@@ -1288,13 +1382,14 @@ function App() {
             setActiveId(null);
             setDetail(null);
             setDetailHistory([]);
+            setDetailReturnSection(null);
             if (profileReturnId) {
               setProfileViewId(profileReturnId);
               setProfileReturnId(null);
             }
           }}
           onBackFromEntity={goBackFromEntity}
-          backLabel={detailHistory[detailHistory.length - 1]?.entity.name || active?.name || "soundtrack"}
+          backLabel={detailHistory[detailHistory.length - 1]?.entity.name || (detailReturnSection ? sectionTitle(detailReturnSection).toLowerCase() : active?.name) || "soundtrack"}
           backLabelColor={detailHistory[detailHistory.length - 1]?.entity.nameColor || active?.nameColor}
           onToggleFavorite={toggleFavorite}
           onEditSoundtrack={(item) => openModal("soundtrack", item)}
@@ -1304,6 +1399,7 @@ function App() {
             setSection(nextSection);
             setDetail(null);
             setDetailHistory([]);
+            setDetailReturnSection(null);
           }}
           onOpenEntity={openEntity}
           onNavigateEntity={followEntityLink}
@@ -1503,7 +1599,7 @@ function navTitle(page: Page) {
 }
 
 function sectionTitle(section: Section) {
-  return section === "story" ? "Story items" : section === "motifs" ? "Leitmotifs" : "Tracks";
+  return section === "story" ? "Story items" : section === "motifs" ? "Leitmotifs" : section === "board" ? "Whiteboard" : "Tracks";
 }
 
 function ModalView({

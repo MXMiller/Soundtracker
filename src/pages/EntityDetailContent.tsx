@@ -21,6 +21,7 @@ import { InfoBlock, RelatedBlock } from "../components/EntityCards";
 import {
   contrastingInk,
   contrastingStaffLine,
+  getStoryItemIcon,
   getTrackMotifAppearances,
 } from "../utils";
 type Entity = SoundtrackEntity;
@@ -53,6 +54,7 @@ export function EntityDetailContent({
 }) {
   const isStory = section === "story",
     isMotif = section === "motifs";
+  const StoryIcon = isStory ? getStoryItemIcon((entity as StoryItem).type) : BookOpen;
   const relatedMotifs = isStory
     ? (entity as StoryItem).motifIds
         .map((id) => active.leitmotifs.find((m) => m.id === id))
@@ -125,7 +127,7 @@ export function EntityDetailContent({
           } as CSSProperties}
         >
           {isStory ? (
-            <BookOpen size={34} style={{ color: bannerLine }} />
+            <StoryIcon size={34} style={{ color: bannerLine }} />
           ) : isMotif ? (
             <Music2 size={34} style={{ color: bannerLine }} />
           ) : (
@@ -240,6 +242,10 @@ export function EntityDetailContent({
               empty="No story items linked yet"
               rows={relatedItems as StoryItem[]}
               icon={<BookOpen size={15} />}
+              getIcon={(row) => {
+                const Icon = getStoryItemIcon((row as StoryItem).type);
+                return <Icon size={15} />;
+              }}
               onClick={onNavigate}
             />
             <RelatedBlock

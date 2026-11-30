@@ -1,5 +1,7 @@
 import type {
   Leitmotif,
+  BoardNodeKind,
+  BoardPositions,
   Soundtrack,
   SoundtrackEntity,
   SoundtrackSection,
@@ -56,6 +58,9 @@ export interface AppPageRouterProps {
   onReorderSoundtracks: (orderedSoundtrackIds: string[]) => void;
   onReorderStoryItems: (orderedStoryItemIds: string[]) => void;
   onReorderLeitmotifs: (orderedLeitmotifIds: string[]) => void;
+  onAssociateBoardNodes: (source: { id: string; kind: BoardNodeKind }, target: { id: string; kind: BoardNodeKind }) => boolean;
+  onSaveBoardPositions: (positions: BoardPositions) => void;
+  onSetBoardEdgeLabel: (edgeKey: string, label: string) => void;
 }
 
 export default function AppPageRouter(props: AppPageRouterProps) {
@@ -143,6 +148,9 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       onReorderTracks={props.onReorderTracks}
       onReorderStoryItems={props.onReorderStoryItems}
       onReorderLeitmotifs={props.onReorderLeitmotifs}
+      onAssociateBoardNodes={props.onAssociateBoardNodes}
+      onSaveBoardPositions={props.onSaveBoardPositions}
+      onSetBoardEdgeLabel={props.onSetBoardEdgeLabel}
     />
   );
 }
