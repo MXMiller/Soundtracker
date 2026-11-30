@@ -1,12 +1,15 @@
 # Soundtracker
 
 An app for developing your own soundtracks or organizing and dissecting other soundtracks.
+Link to webapp: https://soundtracker.maxrmiller55.workers.dev
 
 ### Users
 
 - Users sign in through Supabase Auth, which manages passwords and authentication.
-- Each user has a username, email, optional profile picture, and optional description.
-- Users can create soundtracks, open profiles, view other users' profiles, share soundtracks, and favorite soundtracks.
+- Each user has a username, email, password, and optional description.
+- Users can create soundtracks, create items within a soundtrack, 
+open profiles, view other users' profiles, share soundtracks, 
+explore other users soundtracks, and favorite soundtracks.
 
 ### Soundtracks
 
@@ -14,6 +17,9 @@ An app for developing your own soundtracks or organizing and dissecting other so
 - **Story view** organizes characters, settings, themes, and other story items. Each item can have a name, optional description and picture, and associations with leitmotifs, instruments, key signatures, and tracks. Names can have their own color.
 - **Leitmotif view** lists motifs with a name, optional description and sheet music or MIDI representation. Motifs can be associated with story items and derived from other motifs. Names can have their own color.
 - **Tracklist** contains tracks with a name, one or more composers, optional description, and optional listening link. Tracks can list leitmotifs and where each appears in the track and in the film, show, game, or other work. Names can have their own color.
+- **Tracklist** visualizes the soundtrack as a interconnected graph of story, leitmotif, and track nodes. 
+Relationships between elements shown with different colored dashed lines with labels. Different kinds of
+nodes and relationships can be shown or hidden. Can enter fullscreen mode. 
 - Soundtracks record their creation and modification dates.
 - **Visibility and access:**
   - **Open:** Other users can view and edit the soundtrack; only its owner can delete it.
@@ -25,7 +31,7 @@ An app for developing your own soundtracks or organizing and dissecting other so
 - All characters, settings, themes, leitmotifs, and tracks have their own pages with their full details.
 - Users with permission can create, edit, and delete soundtrack pages.
 - Soundtracks can be exported as a Markdown file and imported again as a new private copy with internal page links preserved.
-- Users can search for and view other users' public and open projects.
+- Users can download a local offline version of the app. 
 
 ### Database design
 
@@ -48,16 +54,5 @@ An app for developing your own soundtracks or organizing and dissecting other so
 
 ![Tech flow](./repo_assets/Soundtracker_system_design.png)
 
-### Run locally
-
-1. In the Supabase SQL Editor, run `soundtracker-schema.sql` if the normalized base tables are not already installed.
-2. Run `supabase-app-setup.sql` to create the profile trigger and website tables and policies.
-3. Keep `.env` in the project root and set `VITE_PUBLIC_SUPABASE_URL` and `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. The `SUPABASE_SECRET_KEY` and `SUPABASE_ACCESS_TOKEN` values are server-side credentials and must never be exposed in browser code.
-4. Run `npm install`, then `npm run dev` and open the local URL Vite prints.
-5. Build the production site with `npm run build`.
-
 ## To do
-
-- Replace placeholder images and icons with final artwork.
-- Add an about page.
 - Consider adding track types such as score or original song.
