@@ -81,7 +81,7 @@ export function EntityDetailContent({
     ? (entity as StoryItem).type.toUpperCase()
     : isMotif
       ? "LEITMOTIF"
-      : "TRACK";
+      : ((entity as Track).trackType || "Score").toUpperCase();
   const linkedTracks = isStory
     ? ((entity as StoryItem).trackIds
         .map((id) => active.tracks.find((t) => t.id === id))
@@ -191,6 +191,10 @@ export function EntityDetailContent({
           )}
           {!isStory && !isMotif && (
             <>
+              <InfoBlock
+                label="Track type"
+                value={(entity as Track).trackType || "Score"}
+              />
               {(entity as Track).composers.length > 0 && (
                 <InfoBlock
                   label="Composer(s)"

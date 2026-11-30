@@ -9,6 +9,7 @@ import {
   Heart,
   Info,
   Layers3,
+  LogIn,
   LogOut,
   Menu,
   Plus,
@@ -29,6 +30,7 @@ import type {
   StoryType,
   Track,
   TrackMotifAppearance,
+  TrackType,
   Visibility,
   ViewPage,
 } from "./types";
@@ -175,6 +177,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [dataReady, setDataReady] = useState(false);
+  const [authPrompt, setAuthPrompt] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [profileViewId, setProfileViewId] = useState<string | null>(null);
@@ -231,6 +234,7 @@ function App() {
     supabase.auth.getSession().then(({ data }) => {
       if (!cancelled) {
         setSession(data.session);
+        if (!data.session) setPage("explore");
         setAuthReady(true);
       }
     });
@@ -238,10 +242,29 @@ function App() {
       setSession(nextSession);
       setAuthReady(true);
       setProfileViewId(null);
+      if (!nextSession) setPage("explore");
       if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
     });
     return () => { cancelled = true; subscription.unsubscribe(); };
   }, [offlineMode]);
+
+  useEffect(() => {
+    if (!authReady || offlineMode) return;
+    if (session) {
+      setAuthPrompt("");
+      return;
+    }
+    setAuthPrompt("");
+    setPage("explore");
+    setActiveId(null);
+    setProfileViewId(null);
+    setProfileReturnId(null);
+    setDetail(null);
+    setDetailHistory([]);
+    setAboutOpen(false);
+    setDownloadOpen(false);
+    setMobileNav(false);
+  }, [authReady, offlineMode, session?.user.id]);
 
   useEffect(() => {
     if (offlineMode) {
@@ -271,7 +294,40 @@ function App() {
       setProfiles([]);
       setFavoriteIds([]);
       setDataReady(false);
-      return;
+      let cancelled = false;
+      void (async () => {
+        try {
+          const { data, error } = await supabase.from("soundtracker_soundtrack_documents")
+            .select("id, owner_id, owner_name, name, visibility, library_order, payload, updated_at")
+            .in("visibility", ["open", "public"]);
+          if (cancelled) return;
+          if (error) {
+            setAuthMessage(`Could not load public soundtracks: ${error.message}`);
+            setSoundtracks([]);
+            setDataReady(true);
+            return;
+          }
+          const rows = (data || []) as Array<{ id: string; owner_id: string; owner_name: string; name: string; visibility: Soundtrack["visibility"]; library_order: number | null; payload: Soundtrack; updated_at: string }>;
+          setSoundtracks(rows.map((row) => ({
+            ...normalizeStoryItemTypes(row.payload),
+            id: row.id,
+            ownerId: row.owner_id,
+            ownerName: row.owner_name,
+            name: row.name,
+            visibility: row.visibility,
+            libraryOrder: row.library_order ?? row.payload.libraryOrder,
+            userLibraryOrder: undefined,
+            updatedAt: row.updated_at,
+            collaborators: {},
+          })));
+          setDataReady(true);
+        } catch (error) {
+          if (cancelled) return;
+          setAuthMessage(error instanceof Error ? error.message : "Could not load public soundtracks.");
+          setDataReady(true);
+        }
+      })();
+      return () => { cancelled = true; };
     }
     let cancelled = false;
     const userId = session.user.id;
@@ -521,10 +577,12 @@ function App() {
     setSearches((previous) => ({ ...previous, [page]: value }));
   const mine = (item: Soundtrack) => item.ownerId === currentUser.id;
   const canEdit = (item: Soundtrack) =>
-    mine(item) ||
-    item.visibility === "open" ||
-    item.collaborators[currentUser.id] === "edit";
-  const canDelete = (item: Soundtrack) => mine(item);
+    Boolean(session || offlineMode) && (
+      mine(item) ||
+      item.visibility === "open" ||
+      item.collaborators[currentUser.id] === "edit"
+    );
+  const canDelete = (item: Soundtrack) => Boolean(session || offlineMode) && mine(item);
   const visibleSoundtracks = useMemo(
     () => {
       const accessible = soundtracks.filter((item) => {
@@ -667,7 +725,14 @@ function App() {
         : { ...item, leitmotifs: ordered as Leitmotif[] };
     });
   }
+  function requireSignIn(message: string) {
+    if (offlineMode || session) return false;
+    setAuthPrompt(message);
+    setMobileNav(false);
+    return true;
+  }
   function openModal(type: Modal, value: Entity | Soundtrack | null = null) {
+    if (requireSignIn("Sign in or create an account to make and manage soundtracks.")) return;
     setEditing(value);
     setModal(type);
   }
@@ -676,6 +741,7 @@ function App() {
     setToast(message);
   }
   function openCreateItemPicker() {
+    if (requireSignIn("Sign in or create an account to add items to your soundtracks.")) return;
     const editable = soundtracks.filter(canEdit);
     const preferred = active && canEdit(active) ? active.id : editable[0]?.id;
     setCreateItemSoundtrackId(preferred || "");
@@ -937,6 +1003,7 @@ function App() {
     showToast("Soundtrack deleted");
   }
   async function toggleFavorite(item: Soundtrack) {
+    if (requireSignIn("Sign in or create an account to save favorite soundtracks.")) return;
     const wasFavorite = favoriteIds.includes(item.id);
     if (offlineMode) {
       setFavoriteIds((ids) => wasFavorite ? ids.filter((id) => id !== item.id) : [...ids, item.id]);
@@ -986,6 +1053,7 @@ function App() {
     if (fileRef.current) fileRef.current.value = "";
   }
   function importButton() {
+    if (requireSignIn("Sign in or create an account to import soundtracks into your library.")) return;
     fileRef.current?.click();
   }
 
@@ -1141,6 +1209,7 @@ function App() {
   }
 
   function openProfile(userId: string) {
+    if (requireSignIn("Sign in or create an account to view your profile.")) return;
     setAboutOpen(false);
     setDownloadOpen(false);
     setDetailReturnSection(null);
@@ -1154,6 +1223,7 @@ function App() {
   }
 
   function openWorkspacePage(nextPage: Page) {
+    if (nextPage !== "explore" && requireSignIn("Sign in or create an account to access your personal library, favorites, and shared soundtracks.")) return;
     setAboutOpen(false);
     setDownloadOpen(false);
     setDetailReturnSection(null);
@@ -1196,7 +1266,12 @@ function App() {
     onSaveNewPassword={saveNewPassword}
     onComplete={() => setPasswordRecovery(false)}
   />;
-  if (!session && !offlineMode) return <AuthPage onSignIn={signIn} onSignUp={signUp} />;
+  if (authPrompt && !session && !offlineMode) return <AuthPage
+    onSignIn={signIn}
+    onSignUp={signUp}
+    promptMessage={authPrompt}
+    onCancel={() => setAuthPrompt("")}
+  />;
 
   return (
     <div className="app-shell">
@@ -1260,14 +1335,18 @@ function App() {
         </nav>
         <div className="sidebar-spacer" />
         <div className="account">
-          <button className="account-profile" onClick={() => openProfile(currentUser.id)}>
-            <div className="avatar" style={profileAvatarStyle(currentProfile.avatar_color)}>{profileInitials(currentUser.name)}</div>
+          <button className="account-profile" onClick={() => !session && !offlineMode
+            ? requireSignIn("Sign in or create an account to view your profile.")
+            : openProfile(currentUser.id)}>
+            <div className="avatar" style={session || offlineMode ? profileAvatarStyle(currentProfile.avatar_color) : undefined}>
+              {session || offlineMode ? profileInitials(currentUser.name) : <LogIn size={17} />}
+            </div>
             <span className="account-copy">
-              <strong>{currentUser.name}</strong>
-              <span>View profile</span>
+              <strong>{session || offlineMode ? currentUser.name : "Sign in"}</strong>
+              <span>{session || offlineMode ? "View profile" : "Save your soundtracks"}</span>
             </span>
           </button>
-          {!offlineMode && <button className="logout-button" aria-label="Log out" title="Log out" onClick={() => supabase.auth.signOut()}>
+          {!offlineMode && session && <button className="logout-button" aria-label="Log out" title="Log out" onClick={() => supabase.auth.signOut()}>
             <LogOut size={17} />
             <span>Log out</span>
           </button>}
@@ -1309,8 +1388,16 @@ function App() {
             })}
           </div>
           <div className="top-actions">
-            <button className="avatar top-avatar" style={profileAvatarStyle(currentProfile.avatar_color)} title="View profile" onClick={() => openProfile(currentUser.id)}>
-              {profileInitials(currentUser.name)}
+            <button
+              className="avatar top-avatar"
+              style={session || offlineMode ? profileAvatarStyle(currentProfile.avatar_color) : undefined}
+              title={session || offlineMode ? "View profile" : "Sign in"}
+              aria-label={session || offlineMode ? "View profile" : "Sign in"}
+              onClick={() => !session && !offlineMode
+                ? requireSignIn("Sign in or create an account to view your profile.")
+                : openProfile(currentUser.id)}
+            >
+              {session || offlineMode ? profileInitials(currentUser.name) : <LogIn size={16} />}
             </button>
           </div>
         </header>
@@ -1674,6 +1761,9 @@ function ModalView({
         ? String(nextTrackNumber)
         : "",
   );
+  const [trackType, setTrackType] = useState<TrackType>(
+    editing && "motifAppearances" in editing ? editing.trackType || "Score" : "Score",
+  );
   const [trackComposers, setTrackComposers] = useState(
     editing && "composers" in editing && !("ownerId" in editing)
       ? editing.composers.join(", ")
@@ -1816,6 +1906,7 @@ function ModalView({
       onSaveEntity("track", {
         name: entityName.trim(),
         nameColor: nameColor || undefined,
+        trackType,
         description: entityDescription,
         trackNumber: trackNumber ? Number(trackNumber) : null,
         composers: trackComposers
@@ -2101,14 +2192,21 @@ function ModalView({
                     placeholder="1"
                   />
                 </Field>
-                <Field label="Composer(s)" hint="Comma separated">
-                  <input
-                    value={trackComposers}
-                    onChange={(e) => setTrackComposers(e.target.value)}
-                    placeholder="Composer name"
-                  />
+                <Field label="Type">
+                  <select value={trackType} onChange={(e) => setTrackType(e.target.value as TrackType)}>
+                    <option value="Score">Score</option>
+                    <option value="Song">Song</option>
+                    <option value="Musical Number">Musical Number</option>
+                  </select>
                 </Field>
               </div>
+              <Field label="Composer(s)" hint="Comma separated">
+                <input
+                  value={trackComposers}
+                  onChange={(e) => setTrackComposers(e.target.value)}
+                  placeholder="Composer name"
+                />
+              </Field>
               <Field label="Description">
                 <textarea
                   value={entityDescription}

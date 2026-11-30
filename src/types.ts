@@ -42,10 +42,13 @@ export interface TrackMotifAppearance {
   appearanceInStory: string
 }
 
+export type TrackType = 'Score' | 'Song' | 'Musical Number'
+
 export interface Track {
   id: string
   name: string
   nameColor?: string
+  trackType?: TrackType
   composers: string[]
   description: string
   trackNumber: number | null

@@ -101,6 +101,8 @@ create index if not exists soundtracker_user_library_order_idx
   on public.soundtracker_user_library_order(user_id, sort_order);
 
 grant select, insert, update, delete on public.soundtracker_soundtrack_documents to authenticated;
+grant usage on schema public to anon;
+grant select on public.soundtracker_soundtrack_documents to anon;
 grant select, insert, update, delete on public.soundtracker_document_access to authenticated;
 grant select, insert, update, delete on public.soundtracker_favorites to authenticated;
 grant select, insert, update, delete on public.soundtracker_user_library_order to authenticated;
@@ -152,6 +154,9 @@ create policy "Visible soundtracks can be read" on public.soundtracker_soundtrac
     or visibility in ('public', 'open')
     or public.soundtracker_user_has_access(id)
   );
+drop policy if exists "Visitors can read open and public soundtracks" on public.soundtracker_soundtrack_documents;
+create policy "Visitors can read open and public soundtracks" on public.soundtracker_soundtrack_documents
+  for select to anon using (visibility in ('public', 'open'));
 drop policy if exists "Owners and open soundtrack editors can update" on public.soundtracker_soundtrack_documents;
 create policy "Owners and open soundtrack editors can update" on public.soundtracker_soundtrack_documents
   for update to authenticated using (

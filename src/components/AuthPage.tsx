@@ -10,9 +10,13 @@ export interface AuthCredentials {
 export default function AuthPage({
   onSignIn,
   onSignUp,
+  promptMessage,
+  onCancel,
 }: {
   onSignIn: (values: AuthCredentials) => Promise<string | null>;
   onSignUp: (values: AuthCredentials) => Promise<string | null>;
+  promptMessage?: string;
+  onCancel?: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
@@ -40,8 +44,8 @@ export default function AuthPage({
       <form className="auth-card" onSubmit={submit}>
         <div className="auth-brand"><AudioLines size={22} /> Soundtracker</div>
         <div className="eyebrow muted-eyebrow">YOUR MUSIC, CONNECTED TO THE STORY</div>
-        <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-        <p>Sign in to work on your soundtracks from any device.</p>
+        <h1>{promptMessage ? "Sign in to continue" : mode === "login" ? "Welcome back" : "Create your account"}</h1>
+        <p>{promptMessage || "Sign in to work on your soundtracks from any device."}</p>
         {mode === "signup" && (
           <label className="field"><span>Username</span><input required minLength={3} maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" /></label>
         )}
@@ -76,6 +80,7 @@ export default function AuthPage({
         <button type="button" className="auth-mode-toggle" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setMessage(""); }}>
           {mode === "login" ? "New to Soundtracker? Create an account" : "Already have an account? Sign in"}
         </button>
+        {onCancel && <button type="button" className="auth-mode-toggle" onClick={onCancel}>Continue browsing</button>}
       </form>
     </main>
   );
