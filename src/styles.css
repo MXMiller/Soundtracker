@@ -1327,7 +1327,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 .entity-tags svg, .track-motif-list svg {
-  color: #a77d72;
+  color: #333;
 }
 
 .view-details {

@@ -18,7 +18,11 @@ import type {
   Track,
 } from "../types";
 import { InfoBlock, RelatedBlock } from "../components/EntityCards";
-import { getTrackMotifAppearances } from "../utils";
+import {
+  contrastingInk,
+  contrastingStaffLine,
+  getTrackMotifAppearances,
+} from "../utils";
 type Entity = SoundtrackEntity;
 type Section = SoundtrackSection;
 
@@ -94,6 +98,16 @@ export function EntityDetailContent({
   const entityAccent = isStory || isMotif
     ? entity.nameColor || "#292929"
     : active.nameColor || "#292929";
+  const bannerBackground = isStory
+    ? entity.nameColor || "#292929"
+    : isMotif
+      ? "#ffffff"
+      : entity.nameColor || active.nameColor || "#292929";
+  const bannerLine = isStory
+    ? contrastingStaffLine(bannerBackground)
+    : isMotif
+      ? entity.nameColor || "#292929"
+      : contrastingInk(bannerBackground);
   return (
     <div
       className="content entity-page"
@@ -104,14 +118,18 @@ export function EntityDetailContent({
       </button>
       <section className="entity-page-hero">
         <div
-          className={`detail-banner ${isStory ? "detail-story" : isMotif ? "detail-motif" : "detail-track"}`}
+          className={`detail-banner music-staff-banner ${isStory ? "detail-story" : isMotif ? "detail-motif" : "detail-track"}`}
+          style={{
+            "--staff-background": bannerBackground,
+            "--staff-line": bannerLine,
+          } as CSSProperties}
         >
           {isStory ? (
-            <span>{entity.name.slice(0, 1)}</span>
+            <BookOpen size={34} style={{ color: bannerLine }} />
           ) : isMotif ? (
-            <AudioLines size={34} />
+            <AudioLines size={34} style={{ color: bannerLine }} />
           ) : (
-            <Disc3 size={34} />
+            <Disc3 size={34} style={{ color: bannerLine }} />
           )}
         </div>
         <div className="entity-page-intro">
@@ -187,6 +205,7 @@ export function EntityDetailContent({
                 <a
                   className="external-resource"
                   href={(entity as Track).listeningUrl}
+                  title={(entity as Track).listeningUrl}
                   target="_blank"
                   rel="noreferrer"
                 >

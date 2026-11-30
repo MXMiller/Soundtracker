@@ -11,7 +11,7 @@ An app for developing your own soundtracks or organizing and dissecting other so
 ### Soundtracks
 
 - Each soundtrack has a name, one or more composers, an optional description, an optional listening-platform link, and a selectable name color.
-- **Story view** organizes characters, settings, ideas, and other story items. Each item can have a name, optional description and picture, and associations with leitmotifs, instruments, key signatures, and tracks. Names can have their own color.
+- **Story view** organizes characters, settings, themes, and other story items. Each item can have a name, optional description and picture, and associations with leitmotifs, instruments, key signatures, and tracks. Names can have their own color.
 - **Leitmotif view** lists motifs with a name, optional description and sheet music or MIDI representation. Motifs can be associated with story items and derived from other motifs. Names can have their own color.
 - **Tracklist** contains tracks with a name, one or more composers, optional description, and optional listening link. Tracks can list leitmotifs and where each appears in the track and in the film, show, game, or other work. Names can have their own color.
 - Soundtracks record their creation and modification dates.
@@ -22,7 +22,7 @@ An app for developing your own soundtracks or organizing and dissecting other so
 
 ### Other features
 
-- All characters, settings, ideas, leitmotifs, and tracks have their own pages with their full details.
+- All characters, settings, themes, leitmotifs, and tracks have their own pages with their full details.
 - Users with permission can create, edit, and delete soundtrack pages.
 - Soundtracks can be exported as a Markdown file and imported again as a new private copy with internal page links preserved.
 - Users can search for and view other users' public and open projects.

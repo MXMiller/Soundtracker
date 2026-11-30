@@ -32,6 +32,7 @@ import type {
 import AppPageRouter from "./pages/AppPageRouter";
 import {
   getTrackMotifAppearances,
+  normalizeStoryItemTypes,
   parseMarkdown,
   contrastingInk,
 } from "./utils";
@@ -265,7 +266,7 @@ function App() {
       missingOrderRows.forEach((row) => userOrder.set(row.id, nextOrder++));
       if (libraryOrderResult.error) setAuthMessage(`Could not load library order: ${libraryOrderResult.error.message}`);
       setSoundtracks(documentRows.map((row) => ({
-        ...row.payload,
+        ...normalizeStoryItemTypes(row.payload),
         id: row.id,
         ownerId: row.owner_id,
         ownerName: profileNames.get(row.owner_id) || row.owner_name,
@@ -1727,7 +1728,7 @@ function ModalView({
                   value={entityType}
                   onChange={(e) => setEntityType(e.target.value as StoryType)}
                 >
-                  {["Character", "Setting", "Idea", "Other"].map((type) => (
+                  {["Character", "Setting", "Theme", "Other"].map((type) => (
                     <option key={type}>{type}</option>
                   ))}
                 </select>
@@ -2074,9 +2075,9 @@ function ColorPicker({
               aria-label="Choose a custom color"
             />
           </label>
-          <section className="color-picker-used-colors">
-            <h3>Colors in this soundtrack</h3>
-            {usedColors.length ? (
+          {usedColors.length > 0 && (
+            <section className="color-picker-used-colors">
+              <h3>Colors in this soundtrack</h3>
               <div className="color-picker-palette">
                 {usedColors.map(({ color, names }) => (
                   <button
@@ -2095,10 +2096,8 @@ function ColorPicker({
                   </button>
                 ))}
               </div>
-            ) : (
-              <p>No custom colors are used in this soundtrack yet.</p>
-            )}
-          </section>
+            </section>
+          )}
         </div>
       )}
     </div>

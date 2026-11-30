@@ -23,7 +23,7 @@ export default function AboutPage() {
           <p>
             Users can develop their own soundtracks or analyze other peoples soundtracks. 
             <br /><br />
-            Soundtracks have story items (characters, settings, ideas, other), leitmotifs, and a tracklist. 
+            Soundtracks have story items (characters, settings, themes, other), leitmotifs, and a tracklist.
             All of these have their own details page with links to things they're related to, like a characters  
             page having a link to that characters theme. 
             <br /><br />

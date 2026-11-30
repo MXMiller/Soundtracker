@@ -1,5 +1,10 @@
 import { currentUser, initialSoundtracks } from "./data";
-import type { Soundtrack, TrackMotif, TrackMotifAppearance } from "./types";
+import type {
+  Soundtrack,
+  StoryType,
+  TrackMotif,
+  TrackMotifAppearance,
+} from "./types";
 
 export const STORE_KEY = "soundtracker-local-v1";
 
@@ -15,11 +20,21 @@ function colorLuminance(color: string): number {
 }
 
 export function contrastingInk(color: string): string {
-  return colorLuminance(color) > 0.179 ? "#111111" : "#ffffff";
+  return colorLuminance(color) > 0.7 ? "#111111" : "#ffffff";
 }
 
 export function contrastingStaffLine(color: string): string {
   return colorLuminance(color) > 0.82 ? "#111111" : "#ffffff";
+}
+
+export function normalizeStoryItemTypes(soundtrack: Soundtrack): Soundtrack {
+  return {
+    ...soundtrack,
+    storyItems: soundtrack.storyItems.map((item) => ({
+      ...item,
+      type: (item.type as string) === "Idea" ? "Theme" : item.type as StoryType,
+    })),
+  };
 }
 
 export function getTrackMotifAppearances(
@@ -46,9 +61,10 @@ export const niceDate = (value: string) =>
 export function loadData(): Soundtrack[] {
   try {
     const saved = localStorage.getItem(STORE_KEY);
-    return saved ? (JSON.parse(saved) as Soundtrack[]) : initialSoundtracks;
+    return (saved ? JSON.parse(saved) as Soundtrack[] : initialSoundtracks)
+      .map(normalizeStoryItemTypes);
   } catch {
-    return initialSoundtracks;
+    return initialSoundtracks.map(normalizeStoryItemTypes);
   }
 }
 
@@ -113,7 +129,7 @@ export function parseMarkdown(text: string): Soundtrack {
   }
   const now = new Date().toISOString();
   return {
-    ...parsed,
+    ...normalizeStoryItemTypes(parsed),
     id: `st-${Math.random().toString(36).slice(2, 9)}`,
     ownerId: currentUser.id,
     ownerName: currentUser.name,

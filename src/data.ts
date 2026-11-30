@@ -15,7 +15,7 @@ export const initialSoundtracks: Soundtrack[] = [
     storyItems: [
       { id: 'si-elin', name: 'Character 1', type: 'Character', description: 'Placeholder character for testing soundtrack connections.', imageUrl: '', musicalKey: 'D minor', instruments: ['Cello', 'Glass harmonica'], motifIds: ['lm-home', 'lm-shard'], trackIds: ['tr-opening', 'tr-below'] },
       { id: 'si-greenhouse', name: 'Setting 1', type: 'Setting', description: 'Placeholder setting for testing soundtrack connections.', imageUrl: '', musicalKey: 'A major', instruments: ['Flute', 'Harp'], motifIds: ['lm-home'], trackIds: ['tr-opening'] },
-      { id: 'si-memory', name: 'Idea 1', type: 'Idea', description: 'Placeholder idea for testing soundtrack connections.', imageUrl: '', musicalKey: 'D Dorian', instruments: ['Glass harmonica'], motifIds: ['lm-shard'], trackIds: ['tr-below'] },
+      { id: 'si-memory', name: 'Theme 1', type: 'Theme', description: 'Placeholder theme for testing soundtrack connections.', imageUrl: '', musicalKey: 'D Dorian', instruments: ['Glass harmonica'], motifIds: ['lm-shard'], trackIds: ['tr-below'] },
     ],
     leitmotifs: [
       { id: 'lm-home', name: 'Placeholder Leitmotif 1', description: 'Placeholder leitmotif for testing soundtrack connections.', notationUrl: '', storyItemIds: ['si-elin', 'si-greenhouse'], derivedFromIds: [] },

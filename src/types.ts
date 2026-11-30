@@ -1,5 +1,5 @@
 export type Visibility = 'open' | 'public' | 'private'
-export type StoryType = 'Character' | 'Setting' | 'Idea' | 'Other'
+export type StoryType = 'Character' | 'Setting' | 'Theme' | 'Other'
 export type ViewPage = 'library' | 'explore' | 'favorites' | 'shared'
 export type SoundtrackSection = 'story' | 'motifs' | 'tracks'
 export type ModalType = 'soundtrack' | 'story' | 'motif' | 'track' | 'import' | 'share' | null

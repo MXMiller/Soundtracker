@@ -98,7 +98,10 @@ export default function SoundtrackPage({
         <ArrowLeft size={15} /> Back to {backLabel}
       </button>
 
-      <section className="soundtrack-hero">
+      <section
+        className="soundtrack-hero"
+        style={{ borderLeftColor: soundtrack.nameColor || "#292929" }}
+      >
         <div
           className="hero-art"
           style={{
@@ -109,8 +112,6 @@ export default function SoundtrackPage({
           <div className="orb orb-one" />
           <div className="orb orb-two" />
           <div className="hero-lines" />
-          <AudioLines size={37} />
-          <span>SOUNDTRACK</span>
         </div>
         <div className="hero-info">
           <div className="eyebrow">
@@ -123,6 +124,17 @@ export default function SoundtrackPage({
             Original music by{" "}
             {soundtrack.composers.join(", ") || "Unknown composer"}
           </div>
+          {soundtrack.listeningUrl && (
+            <a
+              className="external-resource"
+              href={soundtrack.listeningUrl}
+              title={soundtrack.listeningUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ExternalLink size={15} /> Open listening link
+            </a>
+          )}
           <p>
             {soundtrack.description ||
               "A collection of musical themes, characters, and places."}
@@ -180,17 +192,6 @@ export default function SoundtrackPage({
           </div>
         </div>
       </section>
-
-      {soundtrack.listeningUrl && (
-        <a
-          className="listen-link"
-          href={soundtrack.listeningUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ExternalLink size={15} /> Listen to the full soundtrack
-        </a>
-      )}
 
       <div className="workspace-tabs">
         <button
