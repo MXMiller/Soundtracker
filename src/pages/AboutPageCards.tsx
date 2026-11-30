@@ -31,7 +31,7 @@ export default function AboutPageCards() {
               I made this app as a final project for one of my CS classes. Almost all the coding was done by ChatGPT Codex. The app itself contains NO AI features.
             </p>
             <p>
-              I'm using the free tier of Supabase and Cloudflare for this so there's not much storage. If this thing gets popular and I can make enough money from it I'd like to upgrade so more people can use it.
+              I'm using the free tier of Supabase and Cloudflare for this so there's not much storage. If this thing gets popular and I can make enough money from it I'd like to upgrade for more storage and album/profile pictures. 
             </p>
             <p>I hope this helps you make something cool :)</p>
           </div>

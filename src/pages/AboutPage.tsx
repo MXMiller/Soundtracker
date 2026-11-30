@@ -14,8 +14,7 @@ export default function AboutPage() {
             <br /><br />
             I'm using the free tier of Supabase and Cloudflare for this so there's 
             not much storage. If this thing gets popular and I can make enough 
-            money from it I'd like to upgrade so more people can use
-            it.
+            money from it I'd like to upgrade for more storage and album/profile pictures. 
             <br /><br />
             I hope this helps you make something cool :)
           </p>
