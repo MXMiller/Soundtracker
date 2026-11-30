@@ -8,6 +8,7 @@ import { contrastingInk } from "../utils";
 export default function ProfilePage({
   profile,
   isOwnProfile,
+  offlineMode,
   soundtracks,
   onSave,
   onRequestPasswordChange,
@@ -19,6 +20,7 @@ export default function ProfilePage({
 }: {
   profile: UserProfile;
   isOwnProfile: boolean;
+  offlineMode?: boolean;
   soundtracks: Soundtrack[];
   onSave: (values: { username: string; description: string; avatarColor: string }) => Promise<void>;
   onRequestPasswordChange: () => Promise<string | null>;
@@ -102,7 +104,7 @@ export default function ProfilePage({
           <label className="field"><span>Username</span><input required minLength={3} maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} /></label>
           <label className="field"><span>About</span><textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
           <label className="field"><span>Profile icon color</span><input type="color" value={avatarColor || "#d4c2a1"} onChange={(event) => setAvatarColor(event.target.value)} /></label>
-          <div className="field profile-password-field">
+          {!offlineMode && <div className="field profile-password-field">
             <span>Password</span>
             <div className="profile-password-action">
               <button type="button" className="button button-outline" onClick={requestPasswordChange} disabled={passwordBusy}>
@@ -111,7 +113,7 @@ export default function ProfilePage({
               {passwordEmailSent && <span className="password-email-sent" role="status">Password change email sent.</span>}
             </div>
             <small>We’ll email you a secure link to update your password.</small>
-          </div>
+          </div>}
           {saveError && <p className="form-error">{saveError}</p>}
           <div className="profile-actions"><button className="button button-primary" disabled={busy}><Save size={15} /> Save profile</button><button type="button" className="button button-outline" onClick={() => setEditing(false)}>Cancel</button></div>
         </form>

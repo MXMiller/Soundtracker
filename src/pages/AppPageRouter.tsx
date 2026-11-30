@@ -19,6 +19,7 @@ import type { CollectionPageProps } from "./CollectionPage";
 
 export interface AppPageRouterProps {
   page: ViewPage;
+  offlineMode: boolean;
   active: Soundtrack | null;
   detail: SoundtrackEntity | null;
   section: SoundtrackSection;
@@ -121,6 +122,7 @@ export default function AppPageRouter(props: AppPageRouterProps) {
 
   return (
     <SoundtrackPage
+      offlineMode={props.offlineMode}
       soundtrack={soundtrack}
       section={props.section}
       canEdit={canEdit}

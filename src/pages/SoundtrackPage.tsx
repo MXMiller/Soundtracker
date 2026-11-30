@@ -21,6 +21,7 @@ import TracksPage from "./TracksPage";
 
 interface SoundtrackPageProps {
   soundtrack: Soundtrack;
+  offlineMode: boolean;
   section: SoundtrackSection;
   canEdit: boolean;
   canDelete: boolean;
@@ -69,6 +70,7 @@ const sectionHeading: Record<
 
 export default function SoundtrackPage({
   soundtrack,
+  offlineMode,
   section,
   canEdit,
   canDelete,
@@ -180,7 +182,7 @@ export default function SoundtrackPage({
               <button onClick={() => exportMarkdown(soundtrack)}>
                 <FileDown size={15} /> Export Markdown
               </button>
-              {canEdit && (
+              {canEdit && !offlineMode && (
                 <button onClick={onShare}>
                   <Share2 size={15} /> Share access
                 </button>

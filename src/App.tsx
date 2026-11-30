@@ -4,6 +4,7 @@ import {
   AudioLines,
   Check,
   ChevronRight,
+  Download,
   Globe2,
   Heart,
   Info,
@@ -39,6 +40,7 @@ import {
 import AuthPage, { type AuthCredentials } from "./components/AuthPage";
 import ProfilePage from "./pages/ProfilePage";
 import AboutPage from "./pages/AboutPage";
+import DownloadPage from "./pages/DownloadPage";
 import PasswordChangePage from "./pages/PasswordChangePage";
 import { supabase } from "./lib/supabase";
 import type { UserProfile } from "./types/supabase";
@@ -55,6 +57,17 @@ type BreadcrumbItem = {
   target: "workspace" | "soundtrack" | "section" | "history" | "current";
   section?: Section;
   historyIndex?: number;
+};
+type OfflineWorkspace = {
+  workspaceId?: string;
+  soundtracks: Soundtrack[];
+  favoriteIds: string[];
+  profile: UserProfile;
+};
+const OFFLINE_USER_ID = "offline-local-user";
+const OFFLINE_STORAGE_KEY = "soundtracker-offline-workspace-v1";
+type OfflineWindow = Window & {
+  __SOUNDTRACKER_OFFLINE_BOOTSTRAP__?: OfflineWorkspace;
 };
 type CreatedItemNotice = {
   entity: Entity;
@@ -152,6 +165,9 @@ function profileAvatarStyle(color?: string | null): CSSProperties | undefined {
 }
 
 function App() {
+  const offlineBootstrap = (window as OfflineWindow).__SOUNDTRACKER_OFFLINE_BOOTSTRAP__;
+  const offlineMode = Boolean(offlineBootstrap);
+  const offlineStorageKey = `${OFFLINE_STORAGE_KEY}:${offlineBootstrap?.workspaceId || "default"}`;
   const [soundtracks, setSoundtracks] = useState<Soundtrack[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -161,6 +177,7 @@ function App() {
   const [profileViewId, setProfileViewId] = useState<string | null>(null);
   const [profileReturnId, setProfileReturnId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [profileQuery, setProfileQuery] = useState("");
   const [page, setPage] = useState<Page>("library");
@@ -202,6 +219,10 @@ function App() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    if (offlineMode) {
+      setAuthReady(true);
+      return;
+    }
     let cancelled = false;
     supabase.auth.getSession().then(({ data }) => {
       if (!cancelled) {
@@ -216,9 +237,31 @@ function App() {
       if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
     });
     return () => { cancelled = true; subscription.unsubscribe(); };
-  }, []);
+  }, [offlineMode]);
 
   useEffect(() => {
+    if (offlineMode) {
+      setDataReady(false);
+      let workspace = offlineBootstrap;
+      try {
+        const saved = localStorage.getItem(offlineStorageKey);
+        if (saved) workspace = JSON.parse(saved) as OfflineWorkspace;
+      } catch {
+        /* The embedded soundtrack copy remains available if local storage is unavailable. */
+      }
+      const profile = workspace?.profile || {
+        id: OFFLINE_USER_ID,
+        username: "Local user",
+        description: null,
+        profile_image_file_path: null,
+        avatar_color: null,
+      };
+      setSoundtracks((workspace?.soundtracks || []).map(normalizeStoryItemTypes));
+      setProfiles([profile]);
+      setFavoriteIds(workspace?.favoriteIds || []);
+      setDataReady(true);
+      return;
+    }
     if (!session?.user.id) {
       setSoundtracks([]);
       setProfiles([]);
@@ -287,10 +330,10 @@ function App() {
       }
     });
     return () => { cancelled = true; };
-  }, [session?.user.id]);
+  }, [offlineMode, offlineBootstrap, offlineStorageKey, session?.user.id]);
 
   useEffect(() => {
-    if (!session?.user.id || !dataReady) return;
+    if (offlineMode || !session?.user.id || !dataReady) return;
     const rows = soundtracks.map((item) => {
       const payload = { ...item };
       delete payload.userLibraryOrder;
@@ -328,12 +371,29 @@ function App() {
       }
     })();
   }, [soundtracks, session?.user.id, dataReady]);
+  useEffect(() => {
+    if (!offlineMode || !dataReady) return;
+    try {
+      const profile = profiles.find((item) => item.id === OFFLINE_USER_ID) || offlineBootstrap?.profile;
+      if (!profile) return;
+      localStorage.setItem(offlineStorageKey, JSON.stringify({
+        workspaceId: offlineBootstrap?.workspaceId,
+        soundtracks,
+        favoriteIds,
+        profile,
+      } satisfies OfflineWorkspace));
+    } catch {
+      setAuthMessage("Could not save local changes in this browser. Keep the downloaded app file as your original backup.");
+    }
+  }, [offlineMode, dataReady, soundtracks, favoriteIds, profiles, offlineBootstrap, offlineStorageKey]);
   useEffect(
-    () =>
-      localStorage.setItem(
-        "soundtracker-page-searches",
-        JSON.stringify(searches),
-      ),
+    () => {
+      try {
+        localStorage.setItem("soundtracker-page-searches", JSON.stringify(searches));
+      } catch {
+        /* Search memory is optional, especially when opening a local HTML file. */
+      }
+    },
     [searches],
   );
   useEffect(() => {
@@ -348,8 +408,9 @@ function App() {
   }, [createdItemNotice]);
 
   const currentUser = {
-    id: session?.user.id || "",
-    name: profiles.find((profile) => profile.id === session?.user.id)?.username
+    id: offlineMode ? OFFLINE_USER_ID : session?.user.id || "",
+    name: profiles.find((profile) => profile.id === (offlineMode ? OFFLINE_USER_ID : session?.user.id))?.username
+      || (offlineMode ? offlineBootstrap?.profile.username : undefined)
       || String(session?.user.user_metadata.username || session?.user.email?.split("@")[0] || "Soundtracker user"),
   };
   const currentProfile = profiles.find((profile) => profile.id === currentUser.id) || {
@@ -440,6 +501,8 @@ function App() {
     }
   } else if (aboutOpen) {
     breadcrumbItems.push({ label: "About", kind: "current", target: "current" });
+  } else if (downloadOpen) {
+    breadcrumbItems.push({ label: "Download", kind: "current", target: "current" });
   } else if (profileViewId && viewedProfile) {
     breadcrumbItems.push({
       label: `${viewedProfile.username}'s profile`,
@@ -551,7 +614,12 @@ function App() {
       setSoundtracks((all) =>
         all.map((item) =>
           item.id === editing.id
-            ? { ...item, ...values, updatedAt: new Date().toISOString() }
+            ? {
+                ...item,
+                ...values,
+                ...(offlineMode ? { visibility: "private" as const, collaborators: {} } : {}),
+                updatedAt: new Date().toISOString(),
+              }
             : item,
         ),
       );
@@ -568,7 +636,7 @@ function App() {
         composers: values.composers || [],
         description: values.description || "",
         listeningUrl: values.listeningUrl || "",
-        visibility: values.visibility || "private",
+        visibility: offlineMode ? "private" : values.visibility || "private",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         collaborators: {},
@@ -577,6 +645,8 @@ function App() {
         tracks: [],
       };
       setSoundtracks((all) => [...all, item]);
+      setAboutOpen(false);
+      setDownloadOpen(false);
       setProfileViewId(null);
       setProfileReturnId(null);
       setActiveId(item.id);
@@ -651,6 +721,8 @@ function App() {
     }));
     setModal(null);
     setEntitySoundtrackId(null);
+    setAboutOpen(false);
+    setDownloadOpen(false);
     if (editing) {
       if (detail?.id === savedEntity.id) setDetail(savedEntity);
       showToast("Changes saved");
@@ -775,9 +847,11 @@ function App() {
     )
       return;
     setSoundtracks((all) => all.filter((st) => st.id !== item.id));
-    supabase.from("soundtracker_soundtrack_documents").delete().eq("id", item.id).then(({ error }) => {
-      if (error) setAuthMessage(`Could not delete soundtrack: ${error.message}`);
-    });
+    if (!offlineMode) {
+      supabase.from("soundtracker_soundtrack_documents").delete().eq("id", item.id).then(({ error }) => {
+        if (error) setAuthMessage(`Could not delete soundtrack: ${error.message}`);
+      });
+    }
     setActiveId(null);
     setDetail(null);
     setDetailHistory([]);
@@ -785,6 +859,11 @@ function App() {
   }
   async function toggleFavorite(item: Soundtrack) {
     const wasFavorite = favoriteIds.includes(item.id);
+    if (offlineMode) {
+      setFavoriteIds((ids) => wasFavorite ? ids.filter((id) => id !== item.id) : [...ids, item.id]);
+      showToast(wasFavorite ? "Removed from favorites" : "Added to favorites");
+      return;
+    }
     const result = wasFavorite
       ? await supabase.from("soundtracker_favorites").delete().eq("user_id", currentUser.id).eq("soundtrack_id", item.id)
       : await supabase.from("soundtracker_favorites").upsert({ user_id: currentUser.id, soundtrack_id: item.id });
@@ -846,6 +925,19 @@ function App() {
   }
 
   async function saveProfile(values: { username: string; description: string; avatarColor: string }) {
+    if (offlineMode) {
+      const updatedProfile: UserProfile = {
+        ...currentProfile,
+        id: OFFLINE_USER_ID,
+        username: values.username.trim(),
+        description: values.description.trim() || null,
+        avatar_color: values.avatarColor || null,
+        profile_image_file_path: null,
+      };
+      setProfiles([updatedProfile]);
+      setSoundtracks((all) => all.map((item) => item.ownerId === OFFLINE_USER_ID ? { ...item, ownerName: updatedProfile.username } : item));
+      return;
+    }
     const { data, error } = await supabase.from("profiles")
       .update({ username: values.username.trim(), description: values.description.trim() || null, avatar_color: values.avatarColor || null })
       .eq("id", currentUser.id)
@@ -949,6 +1041,8 @@ function App() {
 
   function openCreatedItem() {
     if (!createdItemNotice) return;
+    setAboutOpen(false);
+    setDownloadOpen(false);
     setProfileViewId(null);
     setProfileReturnId(null);
     setActiveId(createdItemNotice.soundtrackId);
@@ -961,6 +1055,7 @@ function App() {
 
   function openProfile(userId: string) {
     setAboutOpen(false);
+    setDownloadOpen(false);
     setProfileReturnId(null);
     setProfileViewId(userId);
     setPage(userId === currentUser.id ? "library" : "explore");
@@ -972,6 +1067,7 @@ function App() {
 
   function openWorkspacePage(nextPage: Page) {
     setAboutOpen(false);
+    setDownloadOpen(false);
     setProfileViewId(null);
     setProfileReturnId(null);
     setPage(nextPage);
@@ -982,7 +1078,19 @@ function App() {
   }
 
   function openAboutPage() {
+    setDownloadOpen(false);
     setAboutOpen(true);
+    setProfileViewId(null);
+    setProfileReturnId(null);
+    setActiveId(null);
+    setDetail(null);
+    setDetailHistory([]);
+    setMobileNav(false);
+  }
+
+  function openDownloadPage() {
+    setDownloadOpen(true);
+    setAboutOpen(false);
     setProfileViewId(null);
     setProfileReturnId(null);
     setActiveId(null);
@@ -997,7 +1105,7 @@ function App() {
     onSaveNewPassword={saveNewPassword}
     onComplete={() => setPasswordRecovery(false)}
   />;
-  if (!session) return <AuthPage onSignIn={signIn} onSignUp={signUp} />;
+  if (!session && !offlineMode) return <AuthPage onSignIn={signIn} onSignUp={signUp} />;
 
   return (
     <div className="app-shell">
@@ -1026,7 +1134,7 @@ function App() {
         <div className="nav-label">WORKSPACE</div>
         <nav className="side-nav">
           <button
-            className={page === "library" && !active && !profileViewId && !aboutOpen ? "selected" : ""}
+            className={page === "library" && !active && !profileViewId && !aboutOpen && !downloadOpen ? "selected" : ""}
             onClick={() => openWorkspacePage("library")}
           >
             <Layers3 size={17} /> My library{" "}
@@ -1034,24 +1142,27 @@ function App() {
               {soundtracks.filter((s) => mine(s)).length}
             </span>
           </button>
-          <button
-            className={page === "explore" && !profileViewId && !aboutOpen ? "selected" : ""}
+          {!offlineMode && <button
+            className={page === "explore" && !profileViewId && !aboutOpen && !downloadOpen ? "selected" : ""}
             onClick={() => openWorkspacePage("explore")}
           >
             <Globe2 size={17} /> Explore
-          </button>
+          </button>}
           <button
-            className={page === "favorites" && !profileViewId && !aboutOpen ? "selected" : ""}
+            className={page === "favorites" && !profileViewId && !aboutOpen && !downloadOpen ? "selected" : ""}
             onClick={() => openWorkspacePage("favorites")}
           >
             <Heart size={17} /> Favorites
           </button>
-          <button
-            className={page === "shared" && !profileViewId && !aboutOpen ? "selected" : ""}
+          {!offlineMode && <button
+            className={page === "shared" && !profileViewId && !aboutOpen && !downloadOpen ? "selected" : ""}
             onClick={() => openWorkspacePage("shared")}
           >
             <Share2 size={17} /> Shared with me
-          </button>
+          </button>}
+          {!offlineMode && <button className={downloadOpen ? "selected" : ""} onClick={openDownloadPage}>
+            <Download size={17} /> Download
+          </button>}
           <button className={aboutOpen ? "selected" : ""} onClick={openAboutPage}>
             <Info size={17} /> About
           </button>
@@ -1065,10 +1176,10 @@ function App() {
               <span>View profile</span>
             </span>
           </button>
-          <button className="logout-button" aria-label="Log out" title="Log out" onClick={() => supabase.auth.signOut()}>
+          {!offlineMode && <button className="logout-button" aria-label="Log out" title="Log out" onClick={() => supabase.auth.signOut()}>
             <LogOut size={17} />
             <span>Log out</span>
-          </button>
+          </button>}
         </div>
       </aside>
 
@@ -1113,7 +1224,14 @@ function App() {
           </div>
         </header>
 
-        {aboutOpen ? <AboutPage /> : profileViewId ? viewedProfile ? (
+        {downloadOpen ? (
+          <DownloadPage
+            soundtracks={soundtracks}
+            favoriteIds={favoriteIds}
+            ownerId={currentUser.id}
+            profile={currentProfile}
+          />
+        ) : aboutOpen ? <AboutPage /> : profileViewId ? viewedProfile ? (
           <ProfilePage
             profile={viewedProfile}
             isOwnProfile={profileViewId === currentUser.id}
@@ -1122,6 +1240,7 @@ function App() {
             onQueryChange={setProfileQuery}
             onSave={saveProfile}
             onRequestPasswordChange={requestPasswordChange}
+            offlineMode={offlineMode}
             onOpenSoundtrack={(item) => {
               setProfileReturnId(profileViewId);
               setProfileViewId(null);
@@ -1135,6 +1254,7 @@ function App() {
           />
         ) : <div className="content profile-loading">Loading profile…</div> : <AppPageRouter
           page={page}
+          offlineMode={offlineMode}
           currentUserId={currentUser.id}
           onOpenProfile={openProfile}
           onReorderTracks={reorderTracks}
@@ -1227,6 +1347,7 @@ function App() {
           onPickImport={importButton}
           onShare={async (collaborators) => {
             if (!active) return;
+            if (offlineMode) return;
             const existing = Object.keys(active.collaborators || {});
             const nextIds = Object.keys(collaborators);
             const removals = existing.filter((id) => !nextIds.includes(id));
