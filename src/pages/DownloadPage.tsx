@@ -168,7 +168,9 @@ export default function DownloadPage({
         <div>
           <div className="eyebrow muted-eyebrow">TAKE YOUR LIBRARY WITH YOU</div>
           <h1>Download Soundtracker</h1>
-          <p>Get a self-contained copy of the app with your soundtracks included.</p>
+          <p>{ownedSoundtracks.length
+            ? "Get a self-contained copy of the app with your soundtracks included."
+            : "Get a self-contained local copy of Soundtracker and start a library on this device."}</p>
         </div>
       </div>
 
@@ -178,8 +180,9 @@ export default function DownloadPage({
           <div>
             <h2>Offline app</h2>
             <p>
-              Download one HTML file containing the Soundtracker app and a local copy of all your soundtracks.
-              Open it in a modern web browser to import them automatically and use Soundtracker offline. 
+              {ownedSoundtracks.length
+                ? `Download one HTML file containing the Soundtracker app and a local copy of your ${ownedSoundtracks.length} soundtrack${ownedSoundtracks.length === 1 ? "" : "s"}. Open it in a modern web browser to import them automatically and use Soundtracker offline.`
+                : "Download one HTML file containing Soundtracker. Open it in a modern web browser to create and store soundtracks on this device without an account."}
             </p>
           </div>
         </div>
