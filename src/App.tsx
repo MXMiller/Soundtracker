@@ -36,6 +36,7 @@ import {
   normalizeStoryItemTypes,
   parseMarkdown,
   contrastingInk,
+  profileInitials,
 } from "./utils";
 import AuthPage, { type AuthCredentials } from "./components/AuthPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -1170,7 +1171,7 @@ function App() {
         <div className="sidebar-spacer" />
         <div className="account">
           <button className="account-profile" onClick={() => openProfile(currentUser.id)}>
-            <div className="avatar" style={profileAvatarStyle(currentProfile.avatar_color)}>{currentUser.name.slice(0, 2).toUpperCase()}</div>
+            <div className="avatar" style={profileAvatarStyle(currentProfile.avatar_color)}>{profileInitials(currentUser.name)}</div>
             <span className="account-copy">
               <strong>{currentUser.name}</strong>
               <span>View profile</span>
@@ -1219,7 +1220,7 @@ function App() {
           </div>
           <div className="top-actions">
             <button className="avatar top-avatar" style={profileAvatarStyle(currentProfile.avatar_color)} title="View profile" onClick={() => openProfile(currentUser.id)}>
-              {currentUser.name.slice(0, 2).toUpperCase()}
+              {profileInitials(currentUser.name)}
             </button>
           </div>
         </header>
@@ -2058,7 +2059,7 @@ function ModalView({
                 return (
                   <div className="share-person" key={person.id}>
                     <div className={`avatar person-${i}`} style={profileAvatarStyle(person.avatar_color)}>
-                      {person.username.slice(0, 2).toUpperCase()}
+                      {profileInitials(person.username)}
                     </div>
                     <div>
                       <strong>{person.username}</strong>

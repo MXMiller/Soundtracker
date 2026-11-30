@@ -3,7 +3,7 @@ import { Check, KeyRound, Pencil, Save } from "lucide-react";
 import type { Soundtrack } from "../types";
 import type { UserProfile } from "../types/supabase";
 import { PageSearch, SoundtrackCard } from "../components/EntityCards";
-import { contrastingInk } from "../utils";
+import { contrastingInk, profileInitials } from "../utils";
 
 export default function ProfilePage({
   profile,
@@ -84,7 +84,7 @@ export default function ProfilePage({
               color: contrastingInk(profile.avatar_color),
             } : undefined}
           >
-            {profile.username.slice(0, 2).toUpperCase()}
+            {profileInitials(profile.username)}
           </div>
           <div className="profile-heading-copy">
             <div className="eyebrow muted-eyebrow">SOUNDTRACKER PROFILE</div>

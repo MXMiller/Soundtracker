@@ -27,6 +27,14 @@ export function contrastingStaffLine(color: string): string {
   return colorLuminance(color) > 0.82 ? "#111111" : "#ffffff";
 }
 
+export function profileInitials(username: string): string {
+  const words = username.trim().split(/\s+/).filter(Boolean);
+  if (words.length > 1) {
+    return `${Array.from(words[0])[0]}${Array.from(words[words.length - 1])[0]}`.toUpperCase();
+  }
+  return Array.from(words[0] || "").slice(0, 2).join("").toUpperCase();
+}
+
 export function normalizeStoryItemTypes(soundtrack: Soundtrack): Soundtrack {
   return {
     ...soundtrack,
