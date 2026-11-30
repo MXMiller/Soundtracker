@@ -55,4 +55,4 @@ nodes and relationships can be shown or hidden. Can enter fullscreen mode.
 ![Tech flow](./repo_assets/Soundtracker_system_design.png)
 
 ## To do
-- Consider adding track types such as score or original song.
+- 
