@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type WheelEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent as ReactFormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent, type WheelEvent } from "react";
 import {
   AudioLines,
   BookOpen,
@@ -14,6 +14,7 @@ import {
   Plus,
   RotateCcw,
   UserRound,
+  X,
 } from "lucide-react";
 import type {
   BoardNodeKind,
@@ -49,10 +50,11 @@ type Point = { x: number; y: number };
 type Interaction =
   | { kind: "move"; pointerId: number; nodeKey: string; start: Point; origin: Point }
   | { kind: "pan"; pointerId: number; start: Point; origin: Point }
+  | { kind: "overview"; pointerId: number; start: Point; offset: Point }
   | { kind: "link"; pointerId: number; nodeKey: string };
 
-const NODE_WIDTH = 350;
-const NODE_HEIGHT = 150;
+const NODE_WIDTH = 320;
+const NODE_HEIGHT = 120;
 const MIN_ZOOM = 0.01;
 const MAX_ZOOM = 1.8;
 const BOARD_FIT_PADDING = 12;
@@ -75,6 +77,13 @@ const RELATION_FILTERS: Array<{ key: BoardLinkKind; label: string }> = [
   { key: "track-motif", label: "Features" },
   { key: "motif-reference", label: "References" },
 ];
+
+const EDGE_COLORS: Record<BoardLinkKind, string> = {
+  "story-motif": "#e63946",
+  "story-track": "#d99712",
+  "track-motif": "#2878d0",
+  "motif-reference": "#9b4de0",
+};
 
 function boardKey(kind: BoardNodeKind, id: string): string {
   return `${kind}:${id}`;
@@ -199,9 +208,7 @@ function getEdgeEndpoints(
 }
 
 function edgePath(from: Point, to: Point): string {
-  const curve = Math.max(48, Math.abs(to.x - from.x) * 0.38);
-  const direction = to.x >= from.x ? 1 : -1;
-  return `M ${from.x} ${from.y} C ${from.x + curve * direction} ${from.y}, ${to.x - curve * direction} ${to.y}, ${to.x} ${to.y}`;
+  return `M ${from.x} ${from.y} L ${to.x} ${to.y}`;
 }
 
 function EdgeIcons({ kind }: { kind: BoardLinkKind }) {
@@ -228,16 +235,20 @@ export default function WhiteboardPage({
 }) {
   const shellRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const overviewRef = useRef<SVGSVGElement>(null);
   const fitBoardRef = useRef<() => void>(() => {});
   const interactionRef = useRef<Interaction | null>(null);
   const suppressClickRef = useRef(false);
   const [previewPositions, setPreviewPositions] = useState<BoardPositions>({});
   const [pan, setPan] = useState<Point>({ x: 18, y: 18 });
   const [zoom, setZoom] = useState(0.72);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [linkCursor, setLinkCursor] = useState<Point | null>(null);
   const [boardMessage, setBoardMessage] = useState("");
   const [showRelationshipLabels, setShowRelationshipLabels] = useState(true);
+  const [editingEdge, setEditingEdge] = useState<BoardEdge | null>(null);
+  const [edgeLabelDraft, setEdgeLabelDraft] = useState("");
   const [visibleTypes, setVisibleTypes] = useState<Record<BoardFilter, boolean>>({
     story: true,
     character: true,
@@ -318,6 +329,47 @@ export default function WhiteboardPage({
   const maxY = Math.max(0, ...Object.values(positions).map((point) => point.y + NODE_HEIGHT));
   const boardWidth = Math.max(1510, maxX + BOARD_GUTTER);
   const boardHeight = Math.max(930, maxY + BOARD_GUTTER);
+  const overviewBounds = useMemo(() => {
+    if (!visibleNodes.length) return null;
+    const nodePositions = visibleNodes
+      .map((node) => positions[node.key])
+      .filter((point): point is Point => Boolean(point));
+    if (!nodePositions.length) return null;
+    const padding = 28;
+    const left = Math.min(...nodePositions.map((point) => point.x));
+    const top = Math.min(...nodePositions.map((point) => point.y));
+    const right = Math.max(...nodePositions.map((point) => point.x + NODE_WIDTH));
+    const bottom = Math.max(...nodePositions.map((point) => point.y + NODE_HEIGHT));
+    return { left: left - padding, top: top - padding, width: right - left + padding * 2, height: bottom - top + padding * 2 };
+  }, [positions, visibleNodes]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const updateSize = () => setViewportSize({ width: viewport.clientWidth, height: viewport.clientHeight });
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
+
+  const overviewView = useMemo(() => {
+    if (!viewportSize.width || !viewportSize.height) return null;
+    const left = Math.max(0, Math.min(boardWidth, -pan.x / zoom));
+    const top = Math.max(0, Math.min(boardHeight, -pan.y / zoom));
+    const right = Math.max(left, Math.min(boardWidth, (viewportSize.width - pan.x) / zoom));
+    const bottom = Math.max(top, Math.min(boardHeight, (viewportSize.height - pan.y) / zoom));
+    return { left, top, width: right - left, height: bottom - top };
+  }, [boardHeight, boardWidth, pan, viewportSize, zoom]);
+  const overviewMapView = useMemo(() => {
+    if (!overviewBounds || !overviewView) return null;
+    const left = Math.max(overviewBounds.left, overviewView.left);
+    const top = Math.max(overviewBounds.top, overviewView.top);
+    const right = Math.min(overviewBounds.left + overviewBounds.width, overviewView.left + overviewView.width);
+    const bottom = Math.min(overviewBounds.top + overviewBounds.height, overviewView.top + overviewView.height);
+    return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  }, [overviewBounds, overviewView]);
+
   useEffect(() => {
     const missingPositions = nodes.some((node) => !savedPositions[node.key]);
     if (resetToCircularLayout || missingPositions) onSavePositions(seededPositions);
@@ -398,9 +450,80 @@ export default function WhiteboardPage({
     return { x: (clientX - bounds.left - pan.x) / zoom, y: (clientY - bounds.top - pan.y) / zoom };
   }
 
+  function moveToOverviewPoint(point: Point) {
+    if (!viewportSize.width || !viewportSize.height) return;
+    const desired = {
+      x: viewportSize.width / 2 - point.x * zoom,
+      y: viewportSize.height / 2 - point.y * zoom,
+    };
+    const minX = Math.min(0, viewportSize.width - boardWidth * zoom);
+    const maxX = Math.max(0, viewportSize.width - boardWidth * zoom);
+    const minY = Math.min(0, viewportSize.height - boardHeight * zoom);
+    const maxY = Math.max(0, viewportSize.height - boardHeight * zoom);
+    setPan({
+      x: Math.max(minX, Math.min(maxX, desired.x)),
+      y: Math.max(minY, Math.min(maxY, desired.y)),
+    });
+  }
+
+  function onOverviewClick(event: ReactMouseEvent<SVGSVGElement>) {
+    if (suppressClickRef.current) return;
+    const matrix = event.currentTarget.getScreenCTM();
+    if (!matrix) return;
+    const screenPoint = event.currentTarget.createSVGPoint();
+    screenPoint.x = event.clientX;
+    screenPoint.y = event.clientY;
+    const boardPoint = screenPoint.matrixTransform(matrix.inverse());
+    moveToOverviewPoint({ x: boardPoint.x, y: boardPoint.y });
+  }
+
+  function overviewBoardPoint(clientX: number, clientY: number): Point | null {
+    const svg = overviewRef.current;
+    const matrix = svg?.getScreenCTM();
+    if (!svg || !matrix) return null;
+    const screenPoint = svg.createSVGPoint();
+    screenPoint.x = clientX;
+    screenPoint.y = clientY;
+    const point = screenPoint.matrixTransform(matrix.inverse());
+    return { x: point.x, y: point.y };
+  }
+
+  function onOverviewPointerDown(event: PointerEvent<SVGSVGElement>) {
+    if (event.button !== 0) return;
+    if (!overviewView) return;
+    const point = overviewBoardPoint(event.clientX, event.clientY);
+    if (!point) return;
+    event.preventDefault();
+    event.stopPropagation();
+    interactionRef.current = {
+      kind: "overview",
+      pointerId: event.pointerId,
+      start: { x: event.clientX, y: event.clientY },
+      offset: {
+        x: overviewView.left + overviewView.width / 2 - point.x,
+        y: overviewView.top + overviewView.height / 2 - point.y,
+      },
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onOverviewKeyDown(event: ReactKeyboardEvent<SVGSVGElement>) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    moveToOverviewPoint({ x: boardWidth / 2, y: boardHeight / 2 });
+  }
+
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const interaction = interactionRef.current;
     if (!interaction || interaction.pointerId !== event.pointerId) return;
+    if (interaction.kind === "overview") {
+      const deltaX = event.clientX - interaction.start.x;
+      const deltaY = event.clientY - interaction.start.y;
+      if (Math.abs(deltaX) > 3 || Math.abs(deltaY) > 3) suppressClickRef.current = true;
+      const point = overviewBoardPoint(event.clientX, event.clientY);
+      if (point) moveToOverviewPoint({ x: point.x + interaction.offset.x, y: point.y + interaction.offset.y });
+      return;
+    }
     if (interaction.kind === "link") {
       setLinkCursor(toBoardPoint(event.clientX, event.clientY));
       return;
@@ -428,6 +551,10 @@ export default function WhiteboardPage({
     const interaction = interactionRef.current;
     if (!interaction || interaction.pointerId !== event.pointerId) return;
     interactionRef.current = null;
+    if (interaction.kind === "overview") {
+      window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+      return;
+    }
     if (interaction.kind === "link") {
       const targetElement = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-board-node]");
       const target = targetElement?.dataset.boardNode;
@@ -462,7 +589,7 @@ export default function WhiteboardPage({
   }
 
   function startPan(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || (event.target as HTMLElement).closest(".whiteboard-node, .whiteboard-edge-label")) return;
+    if (event.button !== 0 || (event.target as HTMLElement).closest(".whiteboard-node, .whiteboard-edge-label, .whiteboard-overview")) return;
     interactionRef.current = {
       kind: "pan",
       pointerId: event.pointerId,
@@ -504,8 +631,15 @@ export default function WhiteboardPage({
 
   function editEdgeLabel(edge: BoardEdge) {
     if (!canEdit) return;
-    const label = window.prompt("Association label", edge.label);
-    if (label !== null) onSetEdgeLabel(edge.key, label.trim());
+    setEditingEdge(edge);
+    setEdgeLabelDraft(edge.label);
+  }
+
+  function saveEdgeLabel(event: ReactFormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingEdge) return;
+    onSetEdgeLabel(editingEdge.key, edgeLabelDraft.trim());
+    setEditingEdge(null);
   }
 
   function onWheel(event: WheelEvent<HTMLDivElement>) {
@@ -542,11 +676,27 @@ export default function WhiteboardPage({
     }
   }
 
-  function resetBoardLayout() {
-    const circularPositions = initialPositions(nodes);
-    setPreviewPositions(circularPositions);
-    onSavePositions(circularPositions);
-    setBoardMessage("Circular layout restored");
+  function resetBoard() {
+    setVisibleTypes({
+      story: true,
+      character: true,
+      setting: true,
+      theme: true,
+      motif: true,
+      track: true,
+    });
+    setVisibleRelationships({
+      "story-motif": true,
+      "story-track": true,
+      "track-motif": true,
+      "motif-reference": true,
+    });
+    setShowRelationshipLabels(true);
+    if (canEdit) {
+      const circularPositions = initialPositions(nodes);
+      setPreviewPositions(circularPositions);
+      onSavePositions(circularPositions);
+    }
     window.requestAnimationFrame(() => fitBoardRef.current());
   }
 
@@ -562,7 +712,6 @@ export default function WhiteboardPage({
     <div className="whiteboard-shell" ref={shellRef}>
       <div className="whiteboard-toolbar">
         <div className="whiteboard-help">
-          <strong>{canEdit ? "Arrange and connect the soundtrack" : "Soundtrack relationship board"}</strong>
           <span>
             {canEdit
               ? "Drag nodes to move them. Drag a link handle to connect compatible items. Click a node to open its details. Use the filters below to choose visible item types."
@@ -575,11 +724,9 @@ export default function WhiteboardPage({
           <span>{Math.round(zoom * 100)}%</span>
           <button type="button" className="icon-button" onClick={() => changeZoom(1.18)} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
           <button type="button" className="icon-button whiteboard-fit" onClick={fitBoard} aria-label="Fit board to view" title="Fit board to view">Fit</button>
-          {canEdit && (
-            <button type="button" className="icon-button whiteboard-reset" onClick={resetBoardLayout} aria-label="Reset nodes to circular layout" title="Reset nodes to circular layout">
-              <RotateCcw size={15} /> Reset
-            </button>
-          )}
+          <button type="button" className="icon-button whiteboard-reset" onClick={resetBoard} aria-label="Show all board items and relationships" title={canEdit ? "Show everything and reset the circular layout" : "Show all board items and relationships"}>
+            <RotateCcw size={15} /> Reset
+          </button>
           <button type="button" className="icon-button whiteboard-fullscreen" onClick={toggleFullscreen} aria-label={isFullscreen ? "Exit full screen" : "Open full screen"} title={isFullscreen ? "Exit full screen" : "Open full screen"}>
             {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
             <span>{isFullscreen ? "Exit" : "Full screen"}</span>
@@ -605,13 +752,13 @@ export default function WhiteboardPage({
         >
           <svg className="whiteboard-edges" width={boardWidth} height={boardHeight}>
             <defs>
-              <marker id="whiteboard-arrow-reference" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <marker id="whiteboard-arrow-reference" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#9b4de0" />
               </marker>
-              <marker id="whiteboard-arrow-story-track" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <marker id="whiteboard-arrow-story-track" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#d99712" />
               </marker>
-              <marker id="whiteboard-arrow-track-motif" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <marker id="whiteboard-arrow-track-motif" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#2878d0" />
               </marker>
             </defs>
@@ -620,7 +767,6 @@ export default function WhiteboardPage({
               const to = positions[edge.to];
               if (!from || !to) return null;
               const endpoints = getEdgeEndpoints(from, to, zoom);
-              const midpoint = { x: (endpoints.from.x + endpoints.to.x) / 2, y: (endpoints.from.y + endpoints.to.y) / 2 };
               const markerEnd = edge.kind === "motif-reference"
                 ? "url(#whiteboard-arrow-reference)"
                 : edge.kind === "story-track"
@@ -629,7 +775,7 @@ export default function WhiteboardPage({
                     ? "url(#whiteboard-arrow-track-motif)"
                     : undefined;
               return (
-                <g key={edge.key} className={`whiteboard-edge edge-${edge.kind}`}>
+                  <g key={edge.key} className={`whiteboard-edge edge-${edge.kind}`}>
                   <path d={edgePath(endpoints.from, endpoints.to)} markerEnd={markerEnd} />
                 </g>
               );
@@ -713,6 +859,44 @@ export default function WhiteboardPage({
             <span>Turn on one or more filters below the board.</span>
           </div>
         )}
+        {nodes.length > 0 && overviewView && overviewBounds && overviewMapView && (
+          <div className="whiteboard-overview" role="group" aria-label="Whiteboard overview. The outlined rectangle shows the current view; the shaded area is outside the view.">
+            <span className="whiteboard-overview-title">BOARD OVERVIEW</span>
+            <svg
+              ref={overviewRef}
+              viewBox={`${overviewBounds.left} ${overviewBounds.top} ${overviewBounds.width} ${overviewBounds.height}`}
+              preserveAspectRatio="xMidYMid meet"
+              role="button"
+              tabIndex={0}
+              aria-label="Click or drag to move the whiteboard view"
+              onClick={onOverviewClick}
+              onKeyDown={onOverviewKeyDown}
+              onPointerDown={onOverviewPointerDown}
+            >
+              <rect x={overviewBounds.left} y={overviewBounds.top} width={overviewBounds.width} height={overviewBounds.height} fill="#fff" />
+              {visibleEdges.map((edge) => {
+                const from = positions[edge.from];
+                const to = positions[edge.to];
+                if (!from || !to) return null;
+                return <line key={edge.key} x1={from.x + NODE_WIDTH / 2} y1={from.y + NODE_HEIGHT / 2} x2={to.x + NODE_WIDTH / 2} y2={to.y + NODE_HEIGHT / 2} stroke={EDGE_COLORS[edge.kind]} strokeWidth="0.8" vectorEffect="non-scaling-stroke" />;
+              })}
+              {visibleNodes.map((node) => {
+                const position = positions[node.key];
+                if (!position) return null;
+                const color = node.color || "#292929";
+                return <rect key={node.key} x={position.x} y={position.y} width={NODE_WIDTH} height={NODE_HEIGHT} rx="12" fill={color} stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />;
+              })}
+              <defs>
+                <mask id="whiteboard-overview-dim-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">
+                  <rect x={overviewBounds.left} y={overviewBounds.top} width={overviewBounds.width} height={overviewBounds.height} fill="white" />
+                  <rect x={overviewMapView.left} y={overviewMapView.top} width={overviewMapView.width} height={overviewMapView.height} fill="black" />
+                </mask>
+              </defs>
+              <rect x={overviewBounds.left} y={overviewBounds.top} width={overviewBounds.width} height={overviewBounds.height} fill="#111" opacity=".48" mask="url(#whiteboard-overview-dim-mask)" />
+              <rect x={overviewMapView.left} y={overviewMapView.top} width={overviewMapView.width} height={overviewMapView.height} fill="#fff" fillOpacity=".12" stroke="#181818" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+            </svg>
+          </div>
+        )}
       </div>
 
       <div className="whiteboard-filters" aria-label="Show or hide board items">
@@ -757,6 +941,49 @@ export default function WhiteboardPage({
           </button>
         </div>
       </div>
+
+      {editingEdge && (
+        <div className="modal-backdrop" onClick={() => setEditingEdge(null)}>
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="whiteboard-edge-edit-title"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === "Escape") setEditingEdge(null); }}
+          >
+            <div className="modal-head">
+              <div>
+                <div className="eyebrow muted-eyebrow">WHITEBOARD CONNECTION</div>
+                <h2 id="whiteboard-edge-edit-title">Edit relationship label</h2>
+              </div>
+              <button className="icon-button" type="button" onClick={() => setEditingEdge(null)} aria-label="Close">
+                <X size={20} />
+              </button>
+            </div>
+            <form className="modal-form" onSubmit={saveEdgeLabel}>
+              <label className="field">
+                <span>Label</span>
+                <input
+                  autoFocus
+                  value={edgeLabelDraft}
+                  onChange={(event) => setEdgeLabelDraft(event.target.value)}
+                  placeholder="Describe this relationship"
+                  maxLength={80}
+                />
+              </label>
+              <div className="modal-footer">
+                <button className="button button-outline" type="button" onClick={() => setEditingEdge(null)}>
+                  Cancel
+                </button>
+                <button className="button button-primary" type="submit">
+                  Save changes
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
