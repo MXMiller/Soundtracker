@@ -12,6 +12,8 @@ import {
   LogIn,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Share2,
   Trash2,
@@ -216,6 +218,9 @@ function App() {
   const [entitySoundtrackId, setEntitySoundtrackId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Entity | Soundtrack | null>(null);
   const [detail, setDetail] = useState<Entity | null>(null);
+  useEffect(() => {
+    if (detail) window.scrollTo(0, 0);
+  }, [detail?.id]);
   const [appearanceEditor, setAppearanceEditor] = useState<{
     trackId: string;
     motifId: string;
@@ -227,6 +232,7 @@ function App() {
   const [createdItemNotice, setCreatedItemNotice] =
     useState<CreatedItemNotice | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -1296,7 +1302,7 @@ function App() {
   />;
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand">
           <span className="brand-mark">
@@ -1386,6 +1392,14 @@ function App() {
             aria-label="Open navigation"
           >
             <Menu size={20} />
+          </button>
+          <button
+            className="desktop-sidebar-toggle icon-button"
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+            aria-label={sidebarCollapsed ? "Show sidebar" : "Collapse sidebar"}
+            title={sidebarCollapsed ? "Show sidebar" : "Collapse sidebar"}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
           <div className="breadcrumbs">
             {breadcrumbItems.map((item, index) => {
