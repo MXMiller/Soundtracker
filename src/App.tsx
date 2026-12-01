@@ -527,40 +527,13 @@ function App() {
       target: "soundtrack",
     });
     if (detail) {
-      const firstSection = detailReturnSection || detailHistory[0]?.section || section;
+      const detailSection = sectionForEntity(detail);
       breadcrumbItems.push({
-        label: sectionTitle(firstSection),
+        label: sectionTitle(detailSection),
         kind: "context",
         target: "section",
-        section: firstSection,
+        section: detailSection,
       });
-      let previousSection = firstSection;
-      detailHistory.forEach((entry, index) => {
-        if (index > 0 && entry.section !== previousSection) {
-          breadcrumbItems.push({
-            label: sectionTitle(entry.section),
-            kind: "context",
-            target: "section",
-            section: entry.section,
-          });
-        }
-        breadcrumbItems.push({
-          label: entry.entity.name,
-          nameColor: entry.entity.nameColor,
-          kind: "history",
-          target: "history",
-          historyIndex: index,
-        });
-        previousSection = entry.section;
-      });
-      if (detailHistory.length && section !== previousSection) {
-        breadcrumbItems.push({
-          label: sectionTitle(section),
-          kind: "context",
-          target: "section",
-          section,
-        });
-      }
       breadcrumbItems.push({ label: detail.name, nameColor: detail.nameColor, kind: "current", target: "current" });
     } else {
       breadcrumbItems.push({
