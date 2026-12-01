@@ -264,6 +264,12 @@ export default function WhiteboardPage({
     "motif-reference": true,
   });
 
+  useEffect(() => {
+    if (!boardMessage) return;
+    const timeout = window.setTimeout(() => setBoardMessage(""), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [boardMessage]);
+
   const nodes = useMemo<BoardNode[]>(() => [
     ...soundtrack.storyItems.map((item: StoryItem) => ({
       id: item.id,
@@ -714,10 +720,9 @@ export default function WhiteboardPage({
         <div className="whiteboard-help">
           <span>
             {canEdit
-              ? "Drag nodes to move them. Drag a link handle to connect compatible items. Click a node to open its details. Use the filters below to choose visible item types."
-              : "Drag nodes to arrange your view. Click any node to open its details."}
+              ? "Click and drag nodes to move them. Drag a link handle to connect nodes. Click a node to open its details. Click a relationship label to change it. Use the filters below to choose visible item types."
+              : "Click and drag to change your view. Click any node to open its details."}
           </span>
-          {boardMessage && <span className="whiteboard-message" role="status">{boardMessage}</span>}
         </div>
         <div className="whiteboard-controls" aria-label="Board zoom controls">
           <button type="button" className="icon-button" onClick={() => changeZoom(0.85)} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
@@ -982,6 +987,14 @@ export default function WhiteboardPage({
               </div>
             </form>
           </section>
+        </div>
+      )}
+      {boardMessage && (
+        <div className="toast whiteboard-status-toast" role="status">
+          <span className="whiteboard-status-copy">{boardMessage}</span>
+          <button className="toast-dismiss" type="button" onClick={() => setBoardMessage("")} aria-label="Dismiss message">
+            <X size={15} />
+          </button>
         </div>
       )}
     </div>

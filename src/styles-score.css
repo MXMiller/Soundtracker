@@ -757,7 +757,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .modal-head {
   border-bottom-color: #d8d0c1;
-  background: repeating-linear-gradient(to bottom, #fffdf7 0 25px, #b7c0c51a 26px, #fffdf7 27px);
+  background: #fffdf7;
 }
 
 .modal-head h2 {
@@ -1315,11 +1315,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-size: 12px;
 }
 
-.whiteboard-help .whiteboard-message {
-  color: #373733;
-  font-weight: 700;
-}
-
 .whiteboard-controls {
   display: flex;
   flex: 0 0 auto;
@@ -1657,6 +1652,19 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   border: 1px solid #e0dfda;
   background: #f6f5f2;
   cursor: crosshair;
+}
+
+.whiteboard-status-toast {
+  max-width: min(420px, calc(100vw - 32px));
+  font-size: 13px;
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.whiteboard-status-copy {
+  padding: 11px 14px;
+  line-height: 1.4;
 }
 
 .whiteboard-filters {
@@ -2263,7 +2271,7 @@ body, .main-area {
 
 .modal-head {
   border-bottom-color: #d0d0cc;
-  background: repeating-linear-gradient(to bottom, #fff 0 25px, #1111110e 26px, #fff 27px);
+  background: #fff;
 }
 
 .modal-form input, .modal-form textarea, .modal-form select,
@@ -2356,6 +2364,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: .05px;
+}
+
+.modal-intro.delete-confirmation-copy {
+  font-family: "DM Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: normal;
 }
 
 .related-block h4 {

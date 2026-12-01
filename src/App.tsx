@@ -55,6 +55,9 @@ type Section = SoundtrackSection;
 type Page = ViewPage;
 type Modal = ModalType;
 type Entity = SoundtrackEntity;
+type PendingDeletion =
+  | { type: "entity"; section: Section; id: string }
+  | { type: "soundtrack"; item: Soundtrack };
 type BreadcrumbItem = {
   label: string;
   nameColor?: string;
@@ -179,6 +182,7 @@ function App() {
   const [dataReady, setDataReady] = useState(false);
   const [authPrompt, setAuthPrompt] = useState("");
   const [authMessage, setAuthMessage] = useState("");
+  const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [profileViewId, setProfileViewId] = useState<string | null>(null);
   const [profileReturnId, setProfileReturnId] = useState<string | null>(null);
@@ -921,8 +925,11 @@ function App() {
     showToast("Leitmotif details saved");
   }
   function deleteEntity(kind: Section, id: string) {
-    if (!active || !window.confirm("Are you sure you want to delete this item? This cannot be undone."))
-      return;
+    if (!active) return;
+    setPendingDeletion({ type: "entity", section: kind, id });
+  }
+  function confirmDeleteEntity(kind: Section, id: string) {
+    if (!active) return;
     const collection =
       kind === "story"
         ? "storyItems"
@@ -985,12 +992,9 @@ function App() {
     showToast("Item deleted");
   }
   function deleteSoundtrack(item: Soundtrack) {
-    if (
-      !window.confirm(
-        `Delete “${item.name}” and all its pages? This cannot be undone.`,
-      )
-    )
-      return;
+    setPendingDeletion({ type: "soundtrack", item });
+  }
+  function confirmDeleteSoundtrack(item: Soundtrack) {
     setSoundtracks((all) => all.filter((st) => st.id !== item.id));
     if (!offlineMode) {
       supabase.from("soundtracker_soundtrack_documents").delete().eq("id", item.id).then(({ error }) => {
@@ -1001,6 +1005,13 @@ function App() {
     setDetail(null);
     setDetailHistory([]);
     showToast("Soundtrack deleted");
+  }
+  function confirmPendingDeletion() {
+    if (!pendingDeletion) return;
+    const deletion = pendingDeletion;
+    setPendingDeletion(null);
+    if (deletion.type === "soundtrack") confirmDeleteSoundtrack(deletion.item);
+    else confirmDeleteEntity(deletion.section, deletion.id);
   }
   async function toggleFavorite(item: Soundtrack) {
     if (requireSignIn("Sign in or create an account to save favorite soundtracks.")) return;
@@ -1259,6 +1270,17 @@ function App() {
     setDetailHistory([]);
     setMobileNav(false);
   }
+
+  const pendingEntity = pendingDeletion?.type === "entity" && active
+    ? pendingDeletion.section === "story"
+      ? active.storyItems.find((item) => item.id === pendingDeletion.id)
+      : pendingDeletion.section === "motifs"
+        ? active.leitmotifs.find((item) => item.id === pendingDeletion.id)
+        : active.tracks.find((item) => item.id === pendingDeletion.id)
+    : null;
+  const pendingDeletionName = pendingDeletion?.type === "soundtrack"
+    ? pendingDeletion.item.name
+    : pendingEntity?.name || "this item";
 
   if (!authReady) return <div className="auth-screen"><div className="auth-card">Connecting to Soundtracker…</div></div>;
   if (passwordRecovery) return <PasswordChangePage
@@ -1551,6 +1573,43 @@ function App() {
             showToast("Sharing access updated");
           }}
         />
+      )}
+      {pendingDeletion && (
+        <div className="modal-backdrop" onClick={() => setPendingDeletion(null)}>
+          <section
+            className="modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-confirmation-title"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === "Escape") setPendingDeletion(null); }}
+          >
+            <div className="modal-head">
+              <div>
+                <div className="eyebrow muted-eyebrow">DELETE {pendingDeletion.type === "soundtrack" ? "SOUNDTRACK" : "ITEM"}</div>
+                <h2 id="delete-confirmation-title">Delete {pendingDeletion.type === "soundtrack" ? "soundtrack" : "item"}?</h2>
+              </div>
+              <button className="icon-button" type="button" onClick={() => setPendingDeletion(null)} aria-label="Close">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-form">
+              <p className="modal-intro delete-confirmation-copy">
+                {pendingDeletion.type === "soundtrack"
+                  ? `“${pendingDeletionName}” and all of its pages will be deleted. This cannot be undone.`
+                  : `“${pendingDeletionName}” will be permanently deleted and its associations removed. This cannot be undone.`}
+              </p>
+              <div className="modal-footer">
+                <button className="button button-outline" type="button" onClick={() => setPendingDeletion(null)}>
+                  Cancel
+                </button>
+                <button className="button button-primary" type="button" onClick={confirmPendingDeletion}>
+                  <Trash2 size={15} /> Delete
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
       )}
       {appearanceEditor && appearanceTrack && appearanceMotif && (
         <TrackMotifAppearanceEditor

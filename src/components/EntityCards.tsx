@@ -330,18 +330,18 @@ export function MotifCard({
           })}
           {item.derivedFromIds.slice(0, 2).map((id) => {
             const motif = active.leitmotifs.find((entry) => entry.id === id);
-            return <span key={`from-${id}`} style={{ color: motif?.nameColor }}>
-              <ArrowRight size={12} />
-              From: {motif?.name || "Leitmotif"}
+            return <span key={`from-${id}`} style={{ color: motif?.nameColor }} title={`References ${motif?.name || "Leitmotif"}`}>
+              <Music2 size={12} />
+              {motif?.name || "Leitmotif"}
             </span>;
           })}
           {active.leitmotifs
             .filter((motif) => motif.derivedFromIds.includes(item.id))
             .slice(0, 2)
             .map((motif) => (
-              <span key={`derived-${motif.id}`} style={{ color: motif.nameColor }}>
-                <ArrowRight size={12} />
-                Derived: {motif.name}
+              <span key={`derived-${motif.id}`} style={{ color: motif.nameColor }} title={`Referenced by ${motif.name}`}>
+                <Music2 size={12} />
+                {motif.name}
               </span>
             ))}
         </div>
