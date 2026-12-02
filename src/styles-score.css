@@ -856,6 +856,25 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-size: 20px;
 }
 
+.confirmation-card .confirmation-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 0 22px;
+  border: 1px solid #dedbd4;
+  color: #292823;
+}
+
+.confirmation-card h1 {
+  line-height: 1.15;
+}
+
+.confirmation-card .auth-submit:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
 .auth-card h1,
 .profile-page h1 {
   margin: 8px 0;

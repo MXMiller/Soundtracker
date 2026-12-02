@@ -49,6 +49,7 @@ import ProfilePage from "./pages/ProfilePage";
 import AboutPageCards from "./pages/AboutPageCards";
 import DownloadPage from "./pages/DownloadPage";
 import PasswordChangePage from "./pages/PasswordChangePage";
+import SignupConfirmationPage from "./pages/SignupConfirmationPage";
 import { supabase } from "./lib/supabase";
 import type { UserProfile } from "./types/supabase";
 import type { Session } from "@supabase/supabase-js";
@@ -192,6 +193,10 @@ function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [signupConfirmation, setSignupConfirmation] = useState<{
+    email: string;
+    firstSentAt: number;
+  } | null>(null);
   const [profileQuery, setProfileQuery] = useState("");
   const [page, setPage] = useState<Page>("library");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -1056,7 +1061,23 @@ function App() {
     const { error } = await supabase.auth.signUp({
       email: values.email,
       password: values.password,
-      options: { data: { username: values.username?.trim() } },
+      options: {
+        data: { username: values.username?.trim() },
+        emailRedirectTo: window.location.origin,
+      },
+    });
+    if (!error) {
+      setSignupConfirmation({ email: values.email, firstSentAt: Date.now() });
+    }
+    return error?.message || null;
+  }
+
+  async function resendSignupConfirmation() {
+    if (!signupConfirmation) return "Could not find the email address to resend to.";
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: signupConfirmation.email,
+      options: { emailRedirectTo: window.location.origin },
     });
     return error?.message || null;
   }
@@ -1262,6 +1283,15 @@ function App() {
     : pendingEntity?.name || "this item";
 
   if (!authReady) return <div className="auth-screen"><div className="auth-card">Connecting to Soundtracker…</div></div>;
+  if (signupConfirmation && !offlineMode) return <SignupConfirmationPage
+    email={signupConfirmation.email}
+    firstSentAt={signupConfirmation.firstSentAt}
+    onResend={resendSignupConfirmation}
+    onBackToSignIn={() => {
+      setSignupConfirmation(null);
+      setAuthPrompt("Sign in to your Soundtracker account.");
+    }}
+  />;
   if (passwordRecovery) return <PasswordChangePage
     onVerifyCurrentPassword={verifyCurrentPassword}
     onSaveNewPassword={saveNewPassword}
