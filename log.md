@@ -6,4 +6,4 @@
 | 11/27/26 | 7 hrs  | Looked into setting up cloudflare domain. Decided not to bc money. Add supabase storage and authentication. Got Cloudflare pages deployment working. Added about page. More tweaks |
 | 11/30/26 | 7 hrs  | Visual tweaks. Added downloadable local html version. Added whiteboard view with relationships, visibility options, and a mini-map. |
 | 12/03/26 | 2 hrs  | Worked on user login/email verification. |
-| 12/07/26 | 1 hrs  | Worked on user auth and password reset. |
+| 12/07/26 | 2 hrs  | Worked on user auth and password reset. |

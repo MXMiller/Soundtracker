@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +9,12 @@ const corsHeaders = {
 
 function respond(status: number, body: Record<string, string>) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+}
+
+type QueryResult = { error: { message: string } | null };
+
+function firstQueryError(results: readonly QueryResult[]) {
+  return results.find((result) => result.error)?.error ?? null;
 }
 
 Deno.serve(async (request: Request) => {
@@ -53,7 +59,7 @@ Deno.serve(async (request: Request) => {
     admin.from("soundtracker_user_library_order").delete().eq("user_id", user.id),
   ];
   const cleanupResults = await Promise.all(cleanupQueries);
-  const cleanupError = cleanupResults.find((result) => result.error)?.error;
+  const cleanupError = firstQueryError(cleanupResults);
   if (cleanupError) return respond(500, { error: `Could not remove account data: ${cleanupError.message}` });
 
   if (ownedIds.length) {
@@ -64,7 +70,7 @@ Deno.serve(async (request: Request) => {
         admin.from("soundtracker_favorites").delete().in("soundtrack_id", soundtrackChunk),
         admin.from("soundtracker_user_library_order").delete().in("soundtrack_id", soundtrackChunk),
       ]);
-      const soundtrackCleanupError = soundtrackCleanup.find((result) => result.error)?.error;
+      const soundtrackCleanupError = firstQueryError(soundtrackCleanup);
       if (soundtrackCleanupError) {
         return respond(500, { error: `Could not remove soundtrack access data: ${soundtrackCleanupError.message}` });
       }
