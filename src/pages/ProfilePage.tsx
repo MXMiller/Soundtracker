@@ -89,7 +89,7 @@ export default function ProfilePage({
           <div className="profile-heading-copy">
             <div className="eyebrow muted-eyebrow">SOUNDTRACKER PROFILE</div>
             <h1>{profile.username}</h1>
-            <p>{profile.description || "A little space for all the music in this user's head."}</p>
+            <p>{profile.description || "A little space for all the music in your head."}</p>
           </div>
         </div>
         {isOwnProfile && !editing && (

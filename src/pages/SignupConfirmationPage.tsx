@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AudioLines, ArrowRight, Mail, RotateCw } from "lucide-react";
 
-const RESEND_DELAY_MS = 60_000;
+const RESEND_DELAY_MS = 30_000;
 
 export default function SignupConfirmationPage({
   email,

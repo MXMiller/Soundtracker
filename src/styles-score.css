@@ -875,6 +875,63 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   cursor: not-allowed;
 }
 
+.guest-signin-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 28px 0;
+  padding: 12px 14px;
+  border: 1px solid #dedbd4;
+  background: #fffdf8;
+  color: #35332d;
+  font-size: 14px;
+}
+
+.guest-signin-prompt > span {
+  flex: 1;
+}
+
+.guest-signin-prompt > button:not(.guest-signin-dismiss) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #35332d;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.guest-signin-dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #69665e;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .guest-signin-prompt {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin: 12px 14px 0;
+  }
+
+  .guest-signin-prompt > span {
+    flex-basis: calc(100% - 40px);
+  }
+
+  .guest-signin-prompt > button:not(.guest-signin-dismiss) {
+    margin-left: 0;
+  }
+}
+
 .auth-card h1,
 .profile-page h1 {
   margin: 8px 0;

@@ -184,6 +184,7 @@ function App() {
   const [authReady, setAuthReady] = useState(false);
   const [dataReady, setDataReady] = useState(false);
   const [authPrompt, setAuthPrompt] = useState("");
+  const [authPageOpen, setAuthPageOpen] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -267,6 +268,7 @@ function App() {
     if (!authReady || offlineMode) return;
     if (session) {
       setAuthPrompt("");
+      setAuthPageOpen(false);
       return;
     }
     setAuthPrompt("");
@@ -1058,7 +1060,7 @@ function App() {
   }
 
   async function signUp(values: AuthCredentials) {
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: values.email,
       password: values.password,
       options: {
@@ -1066,7 +1068,7 @@ function App() {
         emailRedirectTo: window.location.origin,
       },
     });
-    if (!error) {
+    if (!error && !data.session) {
       setSignupConfirmation({ email: values.email, firstSentAt: Date.now() });
     }
     return error?.message || null;
@@ -1235,6 +1237,7 @@ function App() {
 
   function openWorkspacePage(nextPage: Page) {
     if (nextPage !== "explore" && requireSignIn("Sign in or create an account to access your personal library, favorites, and shared soundtracks.")) return;
+    setAuthPrompt("");
     setAboutOpen(false);
     setDownloadOpen(false);
     setDetailReturnSection(null);
@@ -1248,6 +1251,7 @@ function App() {
   }
 
   function openAboutPage() {
+    setAuthPrompt("");
     setDownloadOpen(false);
     setDetailReturnSection(null);
     setAboutOpen(true);
@@ -1260,6 +1264,7 @@ function App() {
   }
 
   function openDownloadPage() {
+    setAuthPrompt("");
     setDownloadOpen(true);
     setAboutOpen(false);
     setDetailReturnSection(null);
@@ -1290,6 +1295,7 @@ function App() {
     onBackToSignIn={() => {
       setSignupConfirmation(null);
       setAuthPrompt("Sign in to your Soundtracker account.");
+      setAuthPageOpen(true);
     }}
   />;
   if (passwordRecovery) return <PasswordChangePage
@@ -1297,11 +1303,11 @@ function App() {
     onSaveNewPassword={saveNewPassword}
     onComplete={() => setPasswordRecovery(false)}
   />;
-  if (authPrompt && !session && !offlineMode) return <AuthPage
+  if (authPageOpen && !session && !offlineMode) return <AuthPage
     onSignIn={signIn}
     onSignUp={signUp}
-    promptMessage={authPrompt}
-    onCancel={() => setAuthPrompt("")}
+    promptMessage={authPrompt || "Sign in or create an account to continue."}
+    onCancel={() => setAuthPageOpen(false)}
   />;
 
   return (
@@ -1440,6 +1446,23 @@ function App() {
             </button>
           </div>
         </header>
+
+        {authPrompt && !session && !offlineMode && (
+          <div className="guest-signin-prompt" role="status">
+            <span>{authPrompt}</span>
+            <button type="button" onClick={() => setAuthPageOpen(true)}>
+              Sign in or create an account
+            </button>
+            <button
+              type="button"
+              className="guest-signin-dismiss"
+              aria-label="Dismiss sign-in message"
+              onClick={() => setAuthPrompt("")}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
 
         {downloadOpen ? (
           <DownloadPage
