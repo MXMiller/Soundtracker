@@ -35,7 +35,7 @@ export default function AboutPageCards() {
             </p>
             <p>I hope this helps you make something cool :)</p>
             <p>
-              For support, email <a className="about-support-email" href="mailto:soundtrackersupport@gmail.com">soundtrackersupport@gmail.com</a>. FYI, I’m not that good at web development, so response time and quality may vary.
+              For support, email <a className="about-support-email" href="mailto:soundtrackersupport@gmail.com">soundtrackersupport@gmail.com</a>. (fyi, I’m not that good at web development, so response time and quality may vary.)
             </p>
           </div>
         </div>
