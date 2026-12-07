@@ -79,7 +79,9 @@ export default function AboutPageCards() {
 
       <aside className="about-support-box">
         <p>
-          For support, email <a className="about-support-email" href="mailto:soundtrackersupport@gmail.com">soundtrackersupport@gmail.com</a>. (fyi, I’m not that good at web development, so response time and quality may vary.)
+          For support, email <a className="about-support-email" href="mailto:soundtrackersupport@gmail.com">soundtrackersupport@gmail.com</a>.
+          <br />
+          (fyi, I’m not that good at web development, so response time and quality may vary.)
         </p>
       </aside>
 
