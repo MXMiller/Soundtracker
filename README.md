@@ -1,59 +1,103 @@
 # Soundtracker
 
-An app for developing your own soundtracks or organizing and dissecting other soundtracks.
+Soundtracker is a web app for developing your own soundtracks or organizing and exploring the music connected to a story.
 
-Link to webapp: https://soundtracker.maxmiller.workers.dev
+Web app: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller.workers.dev)
 
-### Users
+## What you can do
 
-- Users sign in through Supabase Auth, which manages passwords and authentication.
-- Each user has a username, email, password, and optional description.
-- Users can create soundtracks, create items within a soundtrack, 
-open profiles, view other users' profiles, share soundtracks, 
-explore other users soundtracks, and favorite soundtracks.
+### Accounts and profiles
+
+- Create an account and sign in with Supabase Auth.
+- Edit your username, profile description, and profile icon color; signed-in users can view other users' profiles.
+- Change or reset your password through an email link.
+- Delete your account from your profile settings after entering its email address and password again.
+- Share soundtracks with specific users using view or edit access.
+
+On the web app, visitors without an account can browse open and public soundtracks in **Explore** and use the **About** and **Download** pages. A sign-in is required there to create or manage soundtracks, use **My Library**, **Favorites**, and **Shared with me**, or view a personal profile. The offline app can be used without an account.
 
 ### Soundtracks
 
-- Each soundtrack has a name, one or more composers, an optional description, an optional listening-platform link, and a selectable name color.
-- **Story view** organizes characters, settings, themes, and other story items. Each item can have a name, optional description and picture, and associations with leitmotifs, instruments, key signatures, and tracks. Names can have their own color.
-- **Leitmotif view** lists motifs with a name, optional description and sheet music or MIDI representation. Motifs can be associated with story items and derived from other motifs. Names can have their own color.
-- **Tracklist** contains tracks with a name, one or more composers, optional description, and optional listening link. Tracks can list leitmotifs and where each appears in the track and in the film, show, game, or other work. Names can have their own color.
-- **Tracklist** visualizes the soundtrack as a interconnected graph of story, leitmotif, and track nodes. 
-Relationships between elements shown with different colored dashed lines with labels. Different kinds of
-nodes and relationships can be shown or hidden. Can enter fullscreen mode. 
-- Soundtracks record their creation and modification dates.
-- **Visibility and access:**
-  - **Open:** Other users can view and edit the soundtrack; only its owner can delete it.
-  - **Public:** Other users can view it; only its owner can edit or delete it.
-  - **Private:** Only its owner can view and edit it unless the owner grants specific users view or edit access. Only the owner can delete it.
+A soundtrack has a title, one or more composers, an optional description and external listening link, a visibility setting, and an optional custom color. Its contents are organized into four views:
 
-### Other features
+- **Story view:** Characters, settings, themes, and other story items. Each can have a description, custom color, musical key, instruments, and associations with leitmotifs and tracks. Story items have individual detail pages.
+- **Leitmotifs:** Musical ideas with descriptions, optional external notation links, associated story items, and references to other leitmotifs. Detail pages show both **References** and **Referenced by**.
+- **Tracklist:** Tracks have a number, title, composer(s), description, optional external listening link, and type: **Score**, **Song**, or **Musical Number**. Tracks can list leitmotif appearances with track and story timestamps or descriptions. The track type appears on the track detail page. Tracks sort by number and can be reordered by dragging or changing a track's number. New tracks use the soundtrack's composer(s) by default.
+- **Whiteboard:** A navigable graph of story items, leitmotifs, tracks, and their associations. Nodes can be moved and linked; relationship labels can be edited. Filters show or hide node and relationship types. The board includes zoom, pan, fullscreen, a minimap, and a reset-to-default layout control.
 
-- All characters, settings, themes, leitmotifs, and tracks have their own pages with their full details.
-- Users with permission can create, edit, and delete soundtrack pages.
-- Soundtracks can be exported as a Markdown file and imported again as a new private copy with internal page links preserved.
-- Users can download a local offline version of the app. 
+Soundtrack, story item, leitmotif, and track names can have custom colors. Users can drag to reorder their library, story items, and leitmotifs. Soundtrack and item pages include links to related items.
 
-### Database design
+### Visibility and sharing
 
-- [`soundtracker-schema.sql`](soundtracker-schema.sql) describes the normalized PostgreSQL data model for Supabase.
-- [`supabase-app-setup.sql`](supabase-app-setup.sql) sets up the website's profile trigger, Row Level Security policies, and app-facing soundtrack document, access, and favorite tables.
-- Supabase Auth manages passwords and sign-in. Each `profiles` row uses the matching Auth user UUID and stores the user's username, email, profile image path, and description. The public profile view omits email addresses.
-- The website stores each complete soundtrack, including its story items, leitmotifs, tracks, links, and chosen name colors, as JSONB in `soundtracker_soundtrack_documents`. The owner, visibility, and timestamps are also indexed as regular columns for access checks and browsing.
-- `soundtracker_document_access` stores view or edit grants. `soundtracker_favorites` stores each user's saved soundtracks, and `soundtracker_user_library_order` stores each user's personal My Library arrangement. Row Level Security restricts access to owners, invited users, and soundtracks marked public or open.
-- The normalized tables in `soundtracker-schema.sql` document the relational model. The current website uses the JSONB document table so the app can save and restore a whole soundtrack and its internal links together.
-- The browser uses only the Supabase URL and publishable key. Keep secret keys and Supabase management tokens out of `VITE_` variables and client code.
+- **Open:** Anyone can view the soundtrack. Signed-in users can edit it; only its owner can delete it.
+- **Public:** Anyone can view it. Only its owner and users with edit access can edit it; only its owner can delete it.
+- **Private:** Only its owner and specifically invited users can view it. Invited users can have view or edit access; only the owner can delete it.
 
-![Database ERD](./repo_assets/Soundtracker_ERD.webp)
+### Import, export, and offline use
 
-### Tech stack
+- Export a soundtrack as a readable Markdown (`.md`) file. The file also contains Soundtracker data so importing it creates a new private soundtrack with its internal associations and page links preserved.
+- Download a self-contained offline HTML copy of the app. When a signed-in user downloads it, their owned soundtracks are included and loaded into the local app. The offline app does not require an account, stores its library on that device, and cannot explore or share server soundtracks. External listening links still need an internet connection.
 
-- TypeScript and React for the frontend.
-- Vite to build and deploy.
-- Supabase Auth and PostgreSQL for authentication and data storage.
-- Cloudflare Pages for web hosting.
+## Run locally
 
-![Tech flow](./repo_assets/Soundtracker_system_design.png)
+Requirements: Node.js and npm.
 
-## To do
-- 
+1. Install the packages:
+
+   ```sh
+   npm install
+   ```
+
+2. Create a `.env` file in the project root with your Supabase project URL and browser-safe publishable key:
+
+   ```dotenv
+   VITE_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+   VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+   ```
+
+   `VITE_PUBLIC_APP_URL` is optional. If set, it is used for authentication email redirects; otherwise, the app uses the current site origin. Add the deployed URL and local development URLs to Supabase Auth's redirect URL allow list.
+
+3. Start the local development server:
+
+   ```sh
+   npm run dev
+   ```
+
+   Open the local URL printed by Vite (usually `http://localhost:5173`).
+
+To build and preview the production bundle, run `npm run build` and then `npm run preview`.
+
+Do not put Supabase service-role keys, secret keys, or management tokens in `VITE_` variables or browser code. The app uses only the public project URL and publishable key in the browser.
+
+## Supabase and database design
+
+The deployed website uses Supabase Auth and PostgreSQL. The browser stores each complete soundtrack as JSONB in `soundtracker_soundtrack_documents`; supporting tables store sharing permissions (`soundtracker_document_access`), favorites (`soundtracker_favorites`), and each user's library order (`soundtracker_user_library_order`). Profile data is stored separately, and the `public_profiles` view exposes profile details without exposing email addresses. Row Level Security controls access to the soundtrack and profile data.
+
+The repository's [`soundtracker-schema.sql`](soundtracker-schema.sql) is a normalized relational reference model. It is **not** the schema used by the current website, which stores the soundtrack contents in JSONB. The ERD below illustrates that normalized reference model, not the deployed document tables.
+
+The repository does not currently include a complete first-time database setup script. It does include:
+
+- [`supabase/functions/delete-account/index.ts`](supabase/functions/delete-account/index.ts), the Supabase Edge Function that verifies the signed-in user, removes their app data and owned soundtracks, then deletes their Auth account. The function runs on Deno and uses a server-only Supabase key.
+- [`supabase/migrations/20261207203000_grant_service_role_account_cleanup_permissions.sql`](supabase/migrations/20261207203000_grant_service_role_account_cleanup_permissions.sql), the database permissions migration required by the deletion function.
+
+Authentication email confirmation and password recovery depend on Supabase Auth email templates, redirect URL settings, and a working SMTP configuration.
+
+![Reference database ERD](./repo_assets/Soundtracker_ERD.webp)
+
+## Tech stack
+
+- React and TypeScript for the interface.
+- Vite for local development and production builds.
+- Supabase Auth and PostgreSQL for online accounts and soundtrack data.
+- Supabase Edge Functions (Deno) for server-side account deletion.
+- Cloudflare Workers for the hosted web app.
+
+![System design](./repo_assets/Soundtracker_system_design.png)
+
+## Strech goals
+
+- Paid tier of Supabase. 
+- Upload profile pictures. 
+- Upload audio files for tracks. 
+- Embeded spotify player for released tracks?
+- Human-coded version. 
