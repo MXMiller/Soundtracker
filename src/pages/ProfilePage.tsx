@@ -7,11 +7,13 @@ import { contrastingInk, profileInitials } from "../utils";
 
 export default function ProfilePage({
   profile,
+  email,
   isOwnProfile,
   offlineMode,
   soundtracks,
   onSave,
   onRequestPasswordChange,
+  onDeleteAccount,
   onOpenSoundtrack,
   onFavorite,
   favoriteIds,
@@ -19,11 +21,13 @@ export default function ProfilePage({
   onQueryChange,
 }: {
   profile: UserProfile;
+  email: string;
   isOwnProfile: boolean;
   offlineMode?: boolean;
   soundtracks: Soundtrack[];
   onSave: (values: { username: string; description: string; avatarColor: string }) => Promise<void>;
   onRequestPasswordChange: () => Promise<string | null>;
+  onDeleteAccount: (email: string, password: string) => Promise<string | null>;
   onOpenSoundtrack: (item: Soundtrack) => void;
   onFavorite: (item: Soundtrack) => void;
   favoriteIds: string[];
@@ -38,6 +42,11 @@ export default function ProfilePage({
   const [saveError, setSaveError] = useState("");
   const [passwordEmailSent, setPasswordEmailSent] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
+  const [deleteEmail, setDeleteEmail] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -73,6 +82,24 @@ export default function ProfilePage({
     }
   }
 
+  async function deleteAccount(event: React.FormEvent) {
+    event.preventDefault();
+    setDeleteError("");
+    if (deleteEmail.trim().toLowerCase() !== email.trim().toLowerCase()) {
+      setDeleteError("The email address does not match this account.");
+      return;
+    }
+    setDeleteBusy(true);
+    try {
+      const error = await onDeleteAccount(deleteEmail, deletePassword);
+      if (error) setDeleteError(error);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not delete this account.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
   return (
     <div className="content library-page profile-page">
       <div className="welcome-row profile-welcome-row">
@@ -101,6 +128,7 @@ export default function ProfilePage({
 
       {editing && (
         <form className="profile-edit-form" onSubmit={save}>
+          {!offlineMode && <label className="field"><span>Email</span><input type="email" value={email} readOnly autoComplete="email" /></label>}
           <label className="field"><span>Username</span><input required minLength={3} maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} /></label>
           <label className="field"><span>About</span><textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
           <label className="field"><span>Profile icon color</span><input type="color" value={avatarColor || "#d4c2a1"} onChange={(event) => setAvatarColor(event.target.value)} /></label>
@@ -117,6 +145,41 @@ export default function ProfilePage({
           {saveError && <p className="form-error">{saveError}</p>}
           <div className="profile-actions"><button className="button button-primary" disabled={busy}><Save size={15} /> Save profile</button><button type="button" className="button button-outline" onClick={() => setEditing(false)}>Cancel</button></div>
         </form>
+      )}
+      {editing && isOwnProfile && !offlineMode && (
+        <section className="profile-danger-zone" aria-labelledby="delete-account-title">
+          <div>
+            <h2 id="delete-account-title">Delete account</h2>
+            <p>This permanently deletes your account and its soundtracks. This can’t be undone.</p>
+          </div>
+          {!deleteConfirmationOpen ? (
+            <button
+              type="button"
+              className="button button-danger"
+              onClick={() => { setDeleteConfirmationOpen(true); setDeleteError(""); }}
+            >
+              Delete account
+            </button>
+          ) : (
+            <form className="delete-account-confirmation" onSubmit={deleteAccount}>
+              <label className="field">
+                <span>Type your account email: {email}</span>
+                <input required type="email" autoComplete="email" value={deleteEmail} onChange={(event) => setDeleteEmail(event.target.value)} />
+              </label>
+              <label className="field">
+                <span>Enter your password</span>
+                <input required type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+              </label>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+              <div className="profile-actions">
+                <button className="button button-danger" disabled={deleteBusy}>
+                  {deleteBusy ? "Deleting account…" : "Permanently delete account"}
+                </button>
+                <button type="button" className="button button-outline" disabled={deleteBusy} onClick={() => { setDeleteConfirmationOpen(false); setDeleteEmail(""); setDeletePassword(""); setDeleteError(""); }}>Cancel</button>
+              </div>
+            </form>
+          )}
+        </section>
       )}
       {saved && <p className="profile-saved"><Check size={14} /> Profile saved</p>}
 

@@ -221,6 +221,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   background: #f8eee7;
 }
 
+.button-danger {
+  border: 1px solid #8f302a;
+  background: #8f302a;
+  color: #fff;
+}
+
+.button-danger:hover {
+  border-color: #74231f;
+  background: #74231f;
+}
+
+.button-danger:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
 .icon-button {
   border-radius: 3px;
   color: #686962;
@@ -1059,6 +1075,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .profile-edit-form { width: min(100%, 900px); margin: 12px 0 24px; }
 .profile-edit-form .form-row { align-items: start; }
 .profile-edit-form .form-row > * { flex: 1; }
+.profile-danger-zone {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 900px);
+  margin: 8px 0 28px;
+  padding-top: 20px;
+  border-top: 1px solid #d8d6d0;
+}
+.profile-danger-zone h2 { margin: 0 0 6px; font-family: Georgia, "Times New Roman", serif; font-size: 20px; font-weight: 500; }
+.profile-danger-zone p { margin: 0; color: #5b5851; font-size: 14px; }
+.delete-account-confirmation { width: min(100%, 520px); }
+.delete-account-confirmation .field { display: grid; gap: 8px; margin: 14px 0; }
+.delete-account-confirmation .field > span { font-size: 12px; font-weight: 600; }
+.delete-account-confirmation .field input { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #d9d6cf; background: #fff; color: #24231f; font: inherit; }
 
 .track-row[draggable="true"] { cursor: grab; }
 .track-row.is-dragging { opacity: .45; }

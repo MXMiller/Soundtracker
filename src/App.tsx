@@ -1061,6 +1061,13 @@ function App() {
     return error?.message || null;
   }
 
+  async function requestPasswordReset(email: string) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: appRedirectUrl(),
+    });
+    return error?.message || null;
+  }
+
   async function signUp(values: AuthCredentials) {
     const { data, error } = await supabase.auth.signUp({
       email: values.email,
@@ -1116,15 +1123,36 @@ function App() {
   async function requestPasswordChange() {
     const email = session?.user.email;
     if (!email) return "Could not find the email address for this account.";
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: appRedirectUrl(),
-    });
-    return error?.message || null;
+    return requestPasswordReset(email);
   }
 
   async function saveNewPassword(password: string) {
     const { error } = await supabase.auth.updateUser({ password });
     return error?.message || null;
+  }
+
+  async function deleteAccount(email: string, password: string) {
+    const accountEmail = session?.user.email;
+    if (!session || !accountEmail) return "You must be signed in to delete your account.";
+    if (email.trim().toLowerCase() !== accountEmail.toLowerCase()) {
+      return "The email address does not match this account.";
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: accountEmail,
+      password,
+    });
+    if (error) return "The password is incorrect.";
+    if (!data.session) return "Could not verify your sign-in. Please try again.";
+
+    const { error: deletionError } = await supabase.functions.invoke("delete-account", {
+      headers: { Authorization: `Bearer ${data.session.access_token}` },
+    });
+    if (deletionError) return `Could not delete your account: ${deletionError.message}`;
+
+    await supabase.auth.signOut({ scope: "local" });
+    setAuthMessage("Your account and its soundtracks have been deleted.");
+    return null;
   }
   function editCurrentEntity(kind: Section, entity: Entity) {
     openModal(
@@ -1300,6 +1328,7 @@ function App() {
   if (authPageOpen && !session && !offlineMode) return <AuthPage
     onSignIn={signIn}
     onSignUp={signUp}
+    onRequestPasswordReset={requestPasswordReset}
     promptMessage={authPrompt || "Sign in or create an account to continue."}
     onCancel={() => setAuthPageOpen(false)}
   />;
@@ -1468,12 +1497,14 @@ function App() {
         ) : aboutOpen ? <AboutPageCards /> : profileViewId ? viewedProfile ? (
           <ProfilePage
             profile={viewedProfile}
+            email={profileViewId === currentUser.id ? session?.user.email || "" : ""}
             isOwnProfile={profileViewId === currentUser.id}
             soundtracks={soundtracks.filter((item) => item.ownerId === profileViewId && (profileViewId === currentUser.id || item.visibility !== "private"))}
             query={profileQuery}
             onQueryChange={setProfileQuery}
             onSave={saveProfile}
             onRequestPasswordChange={requestPasswordChange}
+            onDeleteAccount={deleteAccount}
             offlineMode={offlineMode}
             onOpenSoundtrack={(item) => {
               setProfileReturnId(profileViewId);

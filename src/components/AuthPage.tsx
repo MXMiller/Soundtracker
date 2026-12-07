@@ -10,15 +10,17 @@ export interface AuthCredentials {
 export default function AuthPage({
   onSignIn,
   onSignUp,
+  onRequestPasswordReset,
   promptMessage,
   onCancel,
 }: {
   onSignIn: (values: AuthCredentials) => Promise<string | null>;
   onSignUp: (values: AuthCredentials) => Promise<string | null>;
+  onRequestPasswordReset: (email: string) => Promise<string | null>;
   promptMessage?: string;
   onCancel?: () => void;
 }) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -30,12 +32,18 @@ export default function AuthPage({
     event.preventDefault();
     setBusy(true);
     setMessage("");
-    const error = await (mode === "login" ? onSignIn : onSignUp)(
-      mode === "login"
-        ? { email, password }
-        : { email, password, username },
-    );
-    setMessage(error || (mode === "signup" ? "Check your email to confirm your account." : ""));
+    const error = mode === "forgot"
+      ? await onRequestPasswordReset(email)
+      : await (mode === "login" ? onSignIn : onSignUp)(
+        mode === "login"
+          ? { email, password }
+          : { email, password, username },
+      );
+    setMessage(error || (mode === "signup"
+      ? "Check your email to confirm your account."
+      : mode === "forgot"
+        ? "If an account exists for this email, a password reset link is on its way."
+        : ""));
     setBusy(false);
   }
 
@@ -44,13 +52,13 @@ export default function AuthPage({
       <form className="auth-card" onSubmit={submit}>
         <div className="auth-brand"><AudioLines size={22} /> Soundtracker</div>
         <div className="eyebrow muted-eyebrow">YOUR MUSIC, CONNECTED TO THE STORY</div>
-        <h1>{promptMessage ? "Sign in to continue" : mode === "login" ? "Welcome back" : "Create your account"}</h1>
-        <p>{promptMessage || "Sign in to work on your soundtracks from any device."}</p>
+        <h1>{mode === "forgot" ? "Reset your password" : promptMessage ? "Sign in to continue" : mode === "login" ? "Welcome back" : "Create your account"}</h1>
+        <p>{mode === "forgot" ? "Enter your account email and we’ll send you a secure password reset link." : promptMessage || "Sign in to work on your soundtracks from any device."}</p>
         {mode === "signup" && (
           <label className="field"><span>Username</span><input required minLength={3} maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" /></label>
         )}
         <label className="field"><span>Email</span><input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>
-        <label className="field">
+        {mode !== "forgot" && <label className="field">
           <span>Password</span>
           <div className="password-input-wrap">
             <input required type={mode === "signup" && passwordVisible ? "text" : "password"} minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} />
@@ -72,13 +80,16 @@ export default function AuthPage({
               </button>
             )}
           </div>
-        </label>
+        </label>}
         {message && <p className="auth-message" role="status">{message}</p>}
         <button className="button button-primary auth-submit" disabled={busy}>
-          {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}<ArrowRight size={16} />
+          {busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}<ArrowRight size={16} />
         </button>
-        <button type="button" className="auth-mode-toggle" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setMessage(""); }}>
-          {mode === "login" ? "New to Soundtracker? Create an account" : "Already have an account? Sign in"}
+        {mode === "login" && <button type="button" className="auth-mode-toggle" onClick={() => { setMode("forgot"); setMessage(""); }}>
+          Forgot password?
+        </button>}
+        <button type="button" className="auth-mode-toggle" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setMessage(""); }}>
+          {mode === "signup" ? "Already have an account? Sign in" : mode === "login" ? "New to Soundtracker? Create an account" : "Back to sign in"}
         </button>
         {onCancel && <button type="button" className="auth-mode-toggle" onClick={onCancel}>Continue browsing</button>}
       </form>
