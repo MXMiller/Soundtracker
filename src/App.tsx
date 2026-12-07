@@ -77,6 +77,8 @@ type OfflineWorkspace = {
 };
 const OFFLINE_USER_ID = "offline-local-user";
 const OFFLINE_STORAGE_KEY = "soundtracker-offline-workspace-v1";
+const configuredAppUrl = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
+const appRedirectUrl = () => configuredAppUrl || window.location.origin;
 type OfflineWindow = Window & {
   __SOUNDTRACKER_OFFLINE_BOOTSTRAP__?: OfflineWorkspace;
 };
@@ -1065,7 +1067,7 @@ function App() {
       password: values.password,
       options: {
         data: { username: values.username?.trim() },
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: appRedirectUrl(),
       },
     });
     if (!error && !data.session) {
@@ -1079,7 +1081,7 @@ function App() {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: signupConfirmation.email,
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: appRedirectUrl() },
     });
     return error?.message || null;
   }
@@ -1115,15 +1117,8 @@ function App() {
     const email = session?.user.email;
     if (!email) return "Could not find the email address for this account.";
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin,
+      redirectTo: appRedirectUrl(),
     });
-    return error?.message || null;
-  }
-
-  async function verifyCurrentPassword(password: string) {
-    const email = session?.user.email;
-    if (!email) return "Could not find the email address for this account.";
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
     return error?.message || null;
   }
 
@@ -1299,7 +1294,6 @@ function App() {
     }}
   />;
   if (passwordRecovery) return <PasswordChangePage
-    onVerifyCurrentPassword={verifyCurrentPassword}
     onSaveNewPassword={saveNewPassword}
     onComplete={() => setPasswordRecovery(false)}
   />;

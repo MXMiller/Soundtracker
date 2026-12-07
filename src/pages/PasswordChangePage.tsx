@@ -1,39 +1,18 @@
 import { useState } from "react";
-import { ArrowRight, AudioLines, Check, KeyRound } from "lucide-react";
+import { AudioLines, Check, KeyRound } from "lucide-react";
 
 export default function PasswordChangePage({
-  onVerifyCurrentPassword,
   onSaveNewPassword,
   onComplete,
 }: {
-  onVerifyCurrentPassword: (password: string) => Promise<string | null>;
   onSaveNewPassword: (password: string) => Promise<string | null>;
   onComplete: () => void;
 }) {
-  const [step, setStep] = useState<"current" | "new" | "done">("current");
-  const [currentPassword, setCurrentPassword] = useState("");
+  const [step, setStep] = useState<"new" | "done">("new");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  async function verifyCurrentPassword(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const message = await onVerifyCurrentPassword(currentPassword);
-      if (message) {
-        setError(message);
-        return;
-      }
-      setStep("new");
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not verify the current password.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function saveNewPassword(event: React.FormEvent) {
     event.preventDefault();
@@ -65,7 +44,7 @@ export default function PasswordChangePage({
           <>
             <div className="eyebrow muted-eyebrow">PASSWORD UPDATED</div>
             <h1>Password changed</h1>
-            <p>Your password has been updated. You can return to Soundtracker now.</p>
+            <p>Your password has been updated, and you’re signed in to Soundtracker.</p>
             <button className="button button-primary auth-submit" onClick={onComplete}>
               Continue to Soundtracker <Check size={16} />
             </button>
@@ -73,35 +52,22 @@ export default function PasswordChangePage({
         ) : (
           <>
             <div className="eyebrow muted-eyebrow">SECURE YOUR ACCOUNT</div>
-            <h1>{step === "current" ? "Confirm your current password" : "Choose a new password"}</h1>
-            <p>{step === "current" ? "Enter your current password to continue." : "Enter your new password twice to confirm it."}</p>
-            {step === "current" ? (
-              <form onSubmit={verifyCurrentPassword}>
-                <label className="field">
-                  <span>Current password</span>
-                  <input required type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
-                </label>
-                {error && <p className="auth-message" role="alert">{error}</p>}
-                <button className="button button-primary auth-submit" disabled={busy}>
-                  {busy ? "Checking…" : "Continue"} <ArrowRight size={16} />
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={saveNewPassword}>
-                <label className="field">
-                  <span>New password</span>
-                  <input required minLength={6} type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
-                </label>
-                <label className="field">
-                  <span>Confirm new password</span>
-                  <input required minLength={6} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
-                </label>
-                {error && <p className="auth-message" role="alert">{error}</p>}
-                <button className="button button-primary auth-submit" disabled={busy}>
-                  {busy ? "Saving…" : "Update password"} <KeyRound size={16} />
-                </button>
-              </form>
-            )}
+            <h1>Choose a new password</h1>
+            <p>Enter your new password twice to confirm it.</p>
+            <form onSubmit={saveNewPassword}>
+              <label className="field">
+                <span>New password</span>
+                <input required minLength={6} type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+              </label>
+              <label className="field">
+                <span>Confirm new password</span>
+                <input required minLength={6} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+              </label>
+              {error && <p className="auth-message" role="alert">{error}</p>}
+              <button className="button button-primary auth-submit" disabled={busy}>
+                {busy ? "Saving…" : "Update password"} <KeyRound size={16} />
+              </button>
+            </form>
           </>
         )}
       </section>
