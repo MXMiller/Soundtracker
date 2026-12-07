@@ -1317,6 +1317,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   margin: 0;
 }
 
+.about-support-box {
+  margin: 22px 0 34px;
+  padding: 14px 16px;
+  border: 1px solid #d8d6d0;
+  background: #f7f6f2;
+}
+
 .about-features-section .about-feature-intro {
   max-width: 850px;
   margin: -4px 0 16px;

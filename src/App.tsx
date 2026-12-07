@@ -723,6 +723,12 @@ function App() {
     setMobileNav(false);
     return true;
   }
+  function openSignInPage() {
+    if (offlineMode || session) return;
+    setAuthPrompt("Sign in to your Soundtracker account.");
+    setMobileNav(false);
+    setAuthPageOpen(true);
+  }
   function openModal(type: Modal, value: Entity | Soundtrack | null = null) {
     if (requireSignIn("Sign in or create an account to make and manage soundtracks.")) return;
     setEditing(value);
@@ -1396,7 +1402,7 @@ function App() {
         <div className="sidebar-spacer" />
         <div className="account">
           <button className="account-profile" onClick={() => !session && !offlineMode
-            ? requireSignIn("Sign in or create an account to view your profile.")
+            ? openSignInPage()
             : openProfile(currentUser.id)}>
             <div className="avatar" style={session || offlineMode ? profileAvatarStyle(currentProfile.avatar_color) : undefined}>
               {session || offlineMode ? profileInitials(currentUser.name) : <LogIn size={17} />}
@@ -1462,7 +1468,7 @@ function App() {
               title={session || offlineMode ? "View profile" : "Sign in"}
               aria-label={session || offlineMode ? "View profile" : "Sign in"}
               onClick={() => !session && !offlineMode
-                ? requireSignIn("Sign in or create an account to view your profile.")
+                ? openSignInPage()
                 : openProfile(currentUser.id)}
             >
               {session || offlineMode ? profileInitials(currentUser.name) : <LogIn size={16} />}
