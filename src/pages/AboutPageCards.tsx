@@ -34,6 +34,9 @@ export default function AboutPageCards() {
               I'm using the free tier of Supabase and Cloudflare for this so there's not much storage. If this thing gets popular and I can make enough money from it I'd like to upgrade for more database storage, support for album art/profile pictures, and hopefully hire developers better than me to make a human-made version. 
             </p>
             <p>I hope this helps you make something cool :)</p>
+            <p>
+              For support, email <a className="about-support-email" href="mailto:soundtrackersupport@gmail.com">soundtrackersupport@gmail.com</a>. FYI, I’m not that good at web development, so response time and quality may vary.
+            </p>
           </div>
         </div>
       </section>
