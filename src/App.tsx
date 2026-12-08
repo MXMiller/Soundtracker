@@ -2299,7 +2299,7 @@ function ModalView({
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="What story does this music tell?"
+                  placeholder="The soundtrack for a story."
                   rows={4}
                 />
               </Field>
