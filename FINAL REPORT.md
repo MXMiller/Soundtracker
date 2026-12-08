@@ -3,6 +3,8 @@
 ### Project summary
 This is a web app for analyzing soundtracks in movies, tv shows, and video games. Use this to analyze other peoples soundtracks or develop your own. You can keep track of characters, leitmotifs, tracks, and the relationships between them. 
 
+Web app: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller.workers.dev)
+
 ### Diagrams
 Database ERD
 ![Database ERD](./repo_assets/Soundtracker_ERD.webp)
