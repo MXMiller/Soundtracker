@@ -1,7 +1,7 @@
 # FINAL REPORT
 
 ### Project summary
-This is a web app for analyzing soundtracks in movies, tv shows, and video games. You can keep track of characters, leitmotifs, tracks, and the relationships between them. YOu can use this to analyze other peoples soundtracks or develop your own. 
+This is a web app for analyzing soundtracks in movies, tv shows, and video games. Use this to analyze other peoples soundtracks or develop your own. You can keep track of characters, leitmotifs, tracks, and the relationships between them. 
 
 ### Diagrams
 Database ERD
