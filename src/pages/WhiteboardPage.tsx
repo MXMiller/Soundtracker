@@ -38,7 +38,7 @@ type BoardNode = {
 };
 
 type BoardLinkKind = "story-motif" | "story-track" | "motif-track" | "motif-reference" | "track-track";
-type BoardFilter = "story" | "character" | "setting" | "theme" | "motif" | "track";
+type BoardFilter = "character" | "setting" | "theme" | "motif" | "track";
 type BoardEdge = {
   key: string;
   from: string;
@@ -63,7 +63,6 @@ const BOARD_GUTTER = 120;
 const BOARD_ROW_GAP = 170;
 
 const FILTERS: Array<{ key: BoardFilter; label: string; icon: typeof BookOpen }> = [
-  { key: "story", label: "Story items", icon: BookOpen },
   { key: "character", label: "Characters", icon: UserRound },
   { key: "setting", label: "Settings", icon: MapPin },
   { key: "theme", label: "Themes", icon: Lightbulb },
@@ -261,7 +260,6 @@ export default function WhiteboardPage({
   const [editingEdge, setEditingEdge] = useState<BoardEdge | null>(null);
   const [edgeLabelDraft, setEdgeLabelDraft] = useState("");
   const [visibleTypes, setVisibleTypes] = useState<Record<BoardFilter, boolean>>({
-    story: true,
     character: true,
     setting: true,
     theme: true,
@@ -326,7 +324,6 @@ export default function WhiteboardPage({
   const visibleNodes = useMemo(() => nodes.filter((node) => {
     if (node.kind === "motif") return visibleTypes.motif;
     if (node.kind === "track") return visibleTypes.track;
-    if (!visibleTypes.story) return false;
     const subtypeFilter: BoardFilter | null = node.subtitle.toLowerCase() === "character"
       ? "character"
       : node.subtitle.toLowerCase() === "setting"
@@ -696,7 +693,6 @@ export default function WhiteboardPage({
 
   function resetBoard() {
     setVisibleTypes({
-      story: true,
       character: true,
       setting: true,
       theme: true,
