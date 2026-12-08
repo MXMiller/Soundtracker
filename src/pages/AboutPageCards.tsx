@@ -41,7 +41,7 @@ export default function AboutPageCards() {
       <section className="download-differences about-features-section">
         <h2>What Soundtracker can do</h2>
         <p className="about-feature-intro">
-          Soundtracker is a place to develop your own soundtracks or analyze other people's soundtracks.
+          Soundtracker is an app for developing your own soundtracks or analyzing other people's soundtracks.
         </p>
         <div className="download-difference-grid">
           <article>

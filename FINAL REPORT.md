@@ -1,7 +1,7 @@
 # FINAL REPORT
 
 ### Project summary
-This is a web app for analyzing soundtracks in movies, tv shows, and video games. Use this to analyze other peoples soundtracks or develop your own. You can keep track of characters, leitmotifs, tracks, and the relationships between them. 
+Soundtracker is an app for developing your own soundtracks or analyzing other people's soundtracks. You can keep track of characters, leitmotifs, tracks, and the relationships between them. 
 
 Web app: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller.workers.dev)
 

@@ -1,6 +1,6 @@
 # Soundtracker
 
-Soundtracker is a web app for developing your own soundtracks or organizing and exploring the music connected to a story.
+Soundtracker is an app for developing your own soundtracks or analyzing other people's soundtracks.
 
 Web app: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller.workers.dev)
 
