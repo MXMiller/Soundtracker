@@ -130,16 +130,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   box-shadow: 0 2px 0 #fffdf7;
 }
 
-.topbar::after {
-  content: "";
-  position: absolute;
-  right: 4.2%;
-  bottom: 0;
-  left: 4.2%;
-  border-bottom: 1px solid #e4ddd0;
-  pointer-events: none;
-}
-
 .breadcrumbs {
   font-family: "Courier New", monospace;
   font-size: 10px;
@@ -1668,18 +1658,19 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .edge-motif-track > path {
   stroke: #2878d0;
-  stroke-dasharray: 1 7;
-  stroke-linecap: round;
+  stroke-dasharray: 16 6;
 }
 
 .edge-motif-reference > path {
   stroke: #9b4de0;
-  stroke-dasharray: 16 6;
+  stroke-dasharray: 1 7;
+  stroke-linecap: round;
 }
 
 .edge-track-track > path {
   stroke: #2f7d5a;
-  stroke-dasharray: none;
+  stroke-dasharray: 1 7;
+  stroke-linecap: round;
 }
 
 .whiteboard-edge-label-layer {
@@ -2204,7 +2195,7 @@ body, .main-area {
 }
 
 .main-area {
-  background-image: linear-gradient(90deg, transparent 0, transparent 34px, #1717170b 35px, transparent 36px);
+  background-image: none;
 }
 
 .sidebar {
@@ -2257,10 +2248,6 @@ body, .main-area {
 .topbar {
   background: #fafaf8;
   border-bottom-color: #bdbdb9;
-}
-
-.topbar::after {
-  border-bottom-color: #e1e1dd;
 }
 
 .breadcrumbs svg, .breadcrumb-context, .breadcrumb-history {
@@ -2483,6 +2470,7 @@ body, .main-area {
 
 .detail-banner {
   border-color: #c7c7c3;
+  border: 0;
   filter: none;
 }
 
@@ -2502,7 +2490,7 @@ body, .main-area {
 
 .track-connection {
   display: grid;
-  grid-template-columns: minmax(220px, .75fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, calc(37.5% - 10.5px + 34px)) minmax(0, 1fr);
   align-items: start;
   gap: 14px;
   padding-bottom: 0;
@@ -2573,6 +2561,10 @@ body, .main-area {
 
   .track-page-links > .track-motif-connections {
     grid-column: 1;
+  }
+
+  .track-page-links > .related-block:last-child {
+    width: calc(100% - 34px);
   }
 
   .track-connection {

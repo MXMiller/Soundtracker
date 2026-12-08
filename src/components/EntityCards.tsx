@@ -2,7 +2,6 @@ import {
   ArrowRight,
   AudioLines,
   BookOpen,
-  ChevronRight,
   Heart,
   Layers3,
   MoreHorizontal,
@@ -533,7 +532,7 @@ export function RelatedBlock({
             >
               {getIcon?.(row) ?? icon}
               {row.name}
-              <ChevronRight size={13} />
+              <ArrowRight size={13} />
             </button>
           ))}
         </div>
