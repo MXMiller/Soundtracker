@@ -1,6 +1,7 @@
 import { currentUser, initialSoundtracks } from "./data";
 import { BookOpen, Lightbulb, MapPin, UserRound, type LucideIcon } from "lucide-react";
 import type {
+  Leitmotif,
   Soundtrack,
   StoryType,
   TrackMotif,
@@ -49,6 +50,19 @@ export function normalizeStoryItemTypes(soundtrack: Soundtrack): Soundtrack {
     storyItems: soundtrack.storyItems.map((item) => ({
       ...item,
       type: (item.type as string) === "Idea" ? "Theme" : item.type as StoryType,
+    })),
+    leitmotifs: soundtrack.leitmotifs.map((item) => {
+      const legacyItem = item as Leitmotif & { notationUrl?: string };
+      const { notationUrl, ...currentItem } = legacyItem;
+      return {
+        ...currentItem,
+        sheetMusicUrl: item.sheetMusicUrl || notationUrl || "",
+        midiUrl: item.midiUrl || "",
+      };
+    }),
+    tracks: soundtrack.tracks.map((track) => ({
+      ...track,
+      relatedTrackIds: track.relatedTrackIds || [],
     })),
   };
 }

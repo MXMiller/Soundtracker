@@ -23,6 +23,7 @@ import type {
 import { contrastingInk, contrastingStaffLine, getStoryItemIcon } from "../utils";
 import { niceDate } from "../utils";
 import { Fragment } from "react";
+import { MidiBannerPreview } from "./MidiVisualizer";
 type Entity = SoundtrackEntity;
 type Page = ViewPage;
 
@@ -296,11 +297,20 @@ export function MotifCard({
       title={canReorder ? "Drag to reorder leitmotifs" : undefined}
     >
       <div
-        className="motif-visual music-staff-banner"
+        className={`motif-visual music-staff-banner${item.midiUrl ? " has-midi-preview" : ""}`}
         style={{
           "--staff-line": item.nameColor || "#292929",
         } as CSSProperties}
-      />
+      >
+        {item.midiUrl && (
+          <MidiBannerPreview
+            url={item.midiUrl}
+            noteColor={item.nameColor || "#292929"}
+            barCount={item.midiBarCount || 4}
+            beatsPerBar={item.midiTimeNumerator || 4}
+          />
+        )}
+      </div>
       <div className="entity-body">
         <div className="entity-card-top">
           <span className="type-label motif-label">LEITMOTIF</span>

@@ -24,7 +24,13 @@ export interface Leitmotif {
   name: string
   nameColor?: string
   description: string
-  notationUrl: string
+  sheetMusicUrl: string
+  midiUrl: string
+  midiFileName?: string
+  midiBarCount?: number
+  midiTimeNumerator?: number
+  midiTimeDenominator?: number
+  notationUrl?: string
   storyItemIds: string[]
   derivedFromIds: string[]
 }
@@ -54,6 +60,7 @@ export interface Track {
   trackNumber: number | null
   listeningUrl: string
   motifAppearances: TrackMotif[]
+  relatedTrackIds?: string[]
 }
 
 export interface Soundtrack {

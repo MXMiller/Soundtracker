@@ -18,8 +18,8 @@ export const initialSoundtracks: Soundtrack[] = [
       { id: 'si-memory', name: 'Theme 1', type: 'Theme', description: 'Placeholder theme for testing soundtrack connections.', imageUrl: '', musicalKey: 'D Dorian', instruments: ['Glass harmonica'], motifIds: ['lm-shard'], trackIds: ['tr-below'] },
     ],
     leitmotifs: [
-      { id: 'lm-home', name: 'Placeholder Leitmotif 1', description: 'Placeholder leitmotif for testing soundtrack connections.', notationUrl: '', storyItemIds: ['si-elin', 'si-greenhouse'], derivedFromIds: [] },
-      { id: 'lm-shard', name: 'Placeholder Leitmotif 2', description: 'Second placeholder leitmotif for testing references.', notationUrl: '', storyItemIds: ['si-elin', 'si-memory'], derivedFromIds: ['lm-home'] },
+      { id: 'lm-home', name: 'Placeholder Leitmotif 1', description: 'Placeholder leitmotif for testing soundtrack connections.', sheetMusicUrl: '', midiUrl: '', storyItemIds: ['si-elin', 'si-greenhouse'], derivedFromIds: [] },
+      { id: 'lm-shard', name: 'Placeholder Leitmotif 2', description: 'Second placeholder leitmotif for testing references.', sheetMusicUrl: '', midiUrl: '', storyItemIds: ['si-elin', 'si-memory'], derivedFromIds: ['lm-home'] },
     ],
     tracks: [
       { id: 'tr-opening', name: 'Example Track 1', composers: ['Example Composer'], description: 'First placeholder track for testing soundtrack connections.', trackNumber: 1, listeningUrl: '', motifAppearances: [{ leitmotifId: 'lm-home', appearances: [{ id: 'tr-opening-lm-home-1', appearanceInTrack: 'Example timestamp', appearanceInStory: 'Character 1 appears' }] }] },
@@ -35,7 +35,7 @@ export const initialSoundtracks: Soundtrack[] = [
       { id: 'si-lio', name: 'Character 2', type: 'Character', description: 'Placeholder character for testing shared soundtracks.', imageUrl: '', musicalKey: 'E minor', instruments: ['Piano', 'Viola'], motifIds: ['lm-tide'], trackIds: ['tr-lowtide'] },
       { id: 'si-lighthouse', name: 'Setting 2', type: 'Setting', description: 'Placeholder setting for testing shared soundtracks.', imageUrl: '', musicalKey: 'C major', instruments: ['French horn'], motifIds: ['lm-tide'], trackIds: ['tr-lowtide'] },
     ],
-    leitmotifs: [{ id: 'lm-tide', name: 'Placeholder Leitmotif 3', description: 'Placeholder leitmotif for testing shared soundtrack connections.', notationUrl: '', storyItemIds: ['si-lio', 'si-lighthouse'], derivedFromIds: [] }],
+    leitmotifs: [{ id: 'lm-tide', name: 'Placeholder Leitmotif 3', description: 'Placeholder leitmotif for testing shared soundtrack connections.', sheetMusicUrl: '', midiUrl: '', storyItemIds: ['si-lio', 'si-lighthouse'], derivedFromIds: [] }],
     tracks: [{ id: 'tr-lowtide', name: 'Example Track 3', composers: ['Example Composer'], description: 'Placeholder track for testing shared soundtracks.', trackNumber: 1, listeningUrl: '', motifAppearances: [{ leitmotifId: 'lm-tide', appearances: [{ id: 'tr-lowtide-lm-tide-1', appearanceInTrack: 'Example timestamp', appearanceInStory: 'Character 2 appears' }] }] }],
   },
   {

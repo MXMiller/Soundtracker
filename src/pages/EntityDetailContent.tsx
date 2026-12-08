@@ -9,6 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { CSSProperties } from "react";
+import MidiVisualizer from "../components/MidiVisualizer";
 import type {
   Soundtrack,
   SoundtrackEntity,
@@ -65,16 +66,9 @@ export function EntityDetailContent({
         .map((id) => active.storyItems.find((m) => m.id === id))
         .filter(Boolean)
     : [];
-  const appearances = isMotif
-    ? active.tracks.flatMap((track) =>
-        track.motifAppearances
-          .filter((a) => a.leitmotifId === entity.id)
-          .flatMap((association) =>
-            getTrackMotifAppearances(association).map((appearance) => ({
-              track,
-              a: appearance,
-            })),
-          ),
+  const tracksWithMotif = isMotif
+    ? active.tracks.filter((track) =>
+        (track.motifAppearances || []).some((item) => item.leitmotifId === entity.id),
       )
     : [];
   const pageType = isStory
@@ -97,6 +91,20 @@ export function EntityDetailContent({
         motif.derivedFromIds.includes(entity.id),
       )
     : [];
+  const relatedTracks = !isStory && !isMotif
+    ? ((entity as Track).relatedTrackIds || [])
+        .map((id) => active.tracks.find((track) => track.id === id))
+        .filter(Boolean)
+        .sort((first, second) => {
+          if (first!.trackNumber == null) return second!.trackNumber == null ? 0 : 1;
+          if (second!.trackNumber == null) return -1;
+          return first!.trackNumber - second!.trackNumber;
+        }) as Track[]
+    : [];
+  const sheetMusicUrl = isMotif
+    ? (entity as Leitmotif).sheetMusicUrl || (entity as Leitmotif).notationUrl || ""
+    : "";
+  const midiUrl = isMotif ? (entity as Leitmotif).midiUrl || "" : "";
   const entityAccent = isStory || isMotif
     ? entity.nameColor || "#292929"
     : active.nameColor || "#292929";
@@ -139,6 +147,65 @@ export function EntityDetailContent({
             {pageType} <span className="separator">·</span> <span style={{ color: active.nameColor }}>{active.name}</span>
           </div>
           <h1 style={{ color: entity.nameColor }}>{entity.name}</h1>
+          <div className={`entity-header-details ${!isStory && !isMotif ? "track-header-details" : ""}`}>
+            {isStory && (
+              <>
+                {(entity as StoryItem).musicalKey && (
+                  <InfoBlock
+                    label="Associated key"
+                    value={(entity as StoryItem).musicalKey}
+                  />
+                )}
+                {(entity as StoryItem).instruments.length > 0 && (
+                  <InfoBlock
+                    label="Associated instruments"
+                    value={(entity as StoryItem).instruments.join(" · ")}
+                  />
+                )}
+              </>
+            )}
+            {isMotif && sheetMusicUrl && (
+              <a
+                className="external-resource"
+                href={sheetMusicUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={15} /> Open sheet music
+              </a>
+            )}
+            {!isStory && !isMotif && (
+              <>
+                <div className="hero-composers track-detail-composers">
+                  By{" "}
+                  {(entity as Track).composers.join(", ") || "Unknown composer"}
+                </div>
+                <div className="track-number-type">
+                  {(entity as Track).trackNumber !== null && (
+                    <div className="track-meta-item">
+                      <small>Track number</small>
+                      <span>{(entity as Track).trackNumber}</span>
+                    </div>
+                  )}
+                  <div className="track-meta-item">
+                    <small>Track type</small>
+                    <span>{(entity as Track).trackType || "Score"}</span>
+                  </div>
+                </div>
+                {(entity as Track).listeningUrl && (
+                  <a
+                    className="external-resource"
+                    href={(entity as Track).listeningUrl}
+                    title={(entity as Track).listeningUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={15} /> Open listening link
+                  </a>
+                )}
+              </>
+            )}
+          </div>
           <p>{entity.description || "No description added yet."}</p>
         </div>
         {canEdit && (
@@ -157,70 +224,6 @@ export function EntityDetailContent({
         )}
       </section>
       <div className="entity-page-body">
-        <section className="entity-info-section">
-          <div className="eyebrow muted-eyebrow">PAGE DETAILS</div>
-          <h2>
-            About this{" "}
-            {isStory ? "story item" : isMotif ? "leitmotif" : "track"}
-          </h2>
-          {isStory && (
-            <div className="entity-facts">
-              {(entity as StoryItem).musicalKey && (
-                <InfoBlock
-                  label="Associated key"
-                  value={(entity as StoryItem).musicalKey}
-                />
-              )}
-              {(entity as StoryItem).instruments.length > 0 && (
-                <InfoBlock
-                  label="Associated Instruments"
-                  value={(entity as StoryItem).instruments.join(" · ")}
-                />
-              )}
-            </div>
-          )}
-          {isMotif && (entity as Leitmotif).notationUrl && (
-            <a
-              className="external-resource"
-              href={(entity as Leitmotif).notationUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink size={15} /> Open notation resource
-            </a>
-          )}
-          {!isStory && !isMotif && (
-            <>
-              <InfoBlock
-                label="Track type"
-                value={(entity as Track).trackType || "Score"}
-              />
-              {(entity as Track).composers.length > 0 && (
-                <InfoBlock
-                  label="Composer(s)"
-                  value={(entity as Track).composers.join(", ")}
-                />
-              )}
-              {(entity as Track).trackNumber && (
-                <InfoBlock
-                  label="Track number"
-                  value={String((entity as Track).trackNumber)}
-                />
-              )}
-              {(entity as Track).listeningUrl && (
-                <a
-                  className="external-resource"
-                  href={(entity as Track).listeningUrl}
-                  title={(entity as Track).listeningUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalLink size={15} /> Open listening link
-                </a>
-              )}
-            </>
-          )}
-        </section>
         {isStory && (
           <div className="entity-page-links">
             <RelatedBlock
@@ -269,28 +272,14 @@ export function EntityDetailContent({
             <RelatedBlock
               title="Appears in tracks"
               empty="Not associated with any tracks yet"
-              rows={appearances.map((item) => item.track)}
+              rows={tracksWithMotif}
               icon={<AudioLines size={15} />}
               onClick={onNavigate}
             />
-            {appearances.map(({ track, a }) => (
-              <div className="appearance-row" key={track.id}>
-                <strong>
-                  {track.trackNumber ? `${track.trackNumber}. ` : ""}
-                  <span style={{ color: track.nameColor }}>{track.name}</span>
-                </strong>
-                <span>
-                  {a.appearanceInTrack}
-                  {a.appearanceInStory
-                    ? `${a.appearanceInTrack ? " · " : ""}${a.appearanceInStory}`
-                    : ""}
-                </span>
-              </div>
-            ))}
           </div>
         )}
         {!isStory && !isMotif && (
-          <div className="entity-page-links">
+          <div className="entity-page-links track-page-links">
             <div className="related-block track-motif-connections">
               <h4>Leitmotifs in this track</h4>
               {(entity as Track).motifAppearances.length ? (
@@ -306,41 +295,45 @@ export function EntityDetailContent({
                         className="track-connection"
                         key={association.leitmotifId}
                       >
-                        <button
-                          className="track-connection-link"
-                          style={{ "--related-item-color": motif.nameColor || "#292929" } as CSSProperties}
-                          onClick={() => onNavigate(motif)}
-                        >
-                          <Music2 size={15} />
-                          <span style={{ color: motif.nameColor }}>{motif.name}</span>
-                          <ArrowRight size={13} />
-                        </button>
-                        {getTrackMotifAppearances(association).map((appearance) => {
-                          const description = [
-                            appearance.appearanceInTrack,
-                            appearance.appearanceInStory,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ");
-                          return description ? (
-                            <p
-                              className="track-connection-description"
-                              key={appearance.id}
-                            >
-                              {description}
-                            </p>
-                          ) : null;
-                        })}
-                        {canEdit && onEditTrackMotif && (
+                        <div className="track-connection-head">
                           <button
-                            className="appearance-edit-button"
-                            onClick={() =>
-                              onEditTrackMotif(association.leitmotifId)
-                            }
+                            className="track-connection-link"
+                            style={{ "--related-item-color": motif.nameColor || "#292929" } as CSSProperties}
+                            onClick={() => onNavigate(motif)}
                           >
-                            <Pencil size={13} /> Edit appearances
+                            <Music2 size={15} />
+                            <span style={{ color: motif.nameColor }}>{motif.name}</span>
+                            <ArrowRight size={13} />
                           </button>
-                        )}
+                          {canEdit && onEditTrackMotif && (
+                            <button
+                              className="appearance-edit-button"
+                              aria-label="Edit appearances"
+                              title="Edit appearances"
+                              onClick={() => onEditTrackMotif(association.leitmotifId)}
+                            >
+                              <Pencil size={13} />
+                            </button>
+                          )}
+                        </div>
+                        <div className="track-connection-appearances">
+                          {getTrackMotifAppearances(association).map((appearance) => {
+                            const description = [
+                              appearance.appearanceInTrack,
+                              appearance.appearanceInStory,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ");
+                            return description ? (
+                              <p
+                                className="track-connection-description"
+                                key={appearance.id}
+                              >
+                                {description}
+                              </p>
+                            ) : null;
+                          })}
+                        </div>
                       </div>
                     );
                   })}
@@ -349,7 +342,23 @@ export function EntityDetailContent({
                 <span className="detail-empty">No leitmotifs listed yet</span>
               )}
             </div>
+            <RelatedBlock
+              title="Related tracks"
+              empty="No related tracks yet"
+              rows={relatedTracks}
+              icon={<AudioLines size={15} />}
+              onClick={onNavigate}
+            />
           </div>
+        )}
+        {midiUrl && (
+          <MidiVisualizer
+            url={midiUrl}
+            fileName={(entity as Leitmotif).midiFileName}
+            noteColor={(entity as Leitmotif).nameColor || "#292929"}
+            barCount={(entity as Leitmotif).midiBarCount || 4}
+            beatsPerBar={(entity as Leitmotif).midiTimeNumerator || 4}
+          />
         )}
       </div>
     </div>

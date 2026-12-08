@@ -74,6 +74,11 @@ export default function AboutPageCards() {
             <h3>Import and export</h3>
             <p>Soundtracks can be saved locally by exporting and importing them as .md files.</p>
           </article>
+          <article>
+            <Music2 size={19} />
+            <h3>Sheet music and MIDI</h3>
+            <p>Leitmotifs can link to sheet music and display browser-accessible MIDI files as a piano roll.</p>
+          </article>
         </div>
       </section>
 

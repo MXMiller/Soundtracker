@@ -619,6 +619,31 @@ function App() {
   ): boolean {
     if (!active || source.id === target.id) return false;
 
+    if (source.kind === "track" && target.kind === "track") {
+      const firstTrack = active.tracks.find((track) => track.id === source.id);
+      const secondTrack = active.tracks.find((track) => track.id === target.id);
+      if (
+        !firstTrack ||
+        !secondTrack ||
+        (firstTrack.relatedTrackIds || []).includes(secondTrack.id) ||
+        (secondTrack.relatedTrackIds || []).includes(firstTrack.id)
+      ) return false;
+      patchActive((item) => ({
+        ...item,
+        tracks: item.tracks.map((track) => {
+          if (track.id === source.id) {
+            return { ...track, relatedTrackIds: [...(track.relatedTrackIds || []), target.id] };
+          }
+          if (track.id === target.id) {
+            return { ...track, relatedTrackIds: [...(track.relatedTrackIds || []), source.id] };
+          }
+          return track;
+        }),
+      }));
+      showToast("Tracks linked");
+      return true;
+    }
+
     if (source.kind === "story" && target.kind === "motif" || source.kind === "motif" && target.kind === "story") {
       const storyId = source.kind === "story" ? source.id : target.id;
       const motifId = source.kind === "motif" ? source.id : target.id;
@@ -814,7 +839,10 @@ function App() {
           ? "leitmotifs"
           : "tracks";
     const id = editing && "id" in editing ? editing.id : uid();
-    const entity = { ...(editing || {}), ...value, id } as Entity;
+    const entityValues = kind === "motif"
+      ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "trackIds"))
+      : value;
+    const entity = { ...(editing || {}), ...entityValues, id } as Entity;
     let savedEntity = entity;
     let reorderedTracks: Track[] | null = null;
     if (kind === "track") {
@@ -859,6 +887,46 @@ function App() {
             ? Array.from(new Set([...story.motifIds, motif.id]))
             : story.motifIds.filter((motifId) => motifId !== motif.id),
         }));
+        const selectedTrackIds = Array.isArray(value.trackIds)
+          ? value.trackIds as string[]
+          : [];
+        next.tracks = next.tracks.map((track) => {
+          const existing = track.motifAppearances.find(
+            (association) => association.leitmotifId === motif.id,
+          );
+          if (!selectedTrackIds.includes(track.id)) {
+            return {
+              ...track,
+              motifAppearances: track.motifAppearances.filter(
+                (association) => association.leitmotifId !== motif.id,
+              ),
+            };
+          }
+          return existing
+            ? track
+            : {
+                ...track,
+                motifAppearances: [
+                  ...track.motifAppearances,
+                  { leitmotifId: motif.id, appearances: [] },
+                ],
+              };
+        });
+      }
+      if (kind === "track") {
+        const selectedRelatedTrackIds = Array.isArray(value.relatedTrackIds)
+          ? Array.from(new Set(value.relatedTrackIds as string[]))
+              .filter((relatedId) => relatedId !== id && rows.some((row) => row.id === relatedId))
+          : [];
+        next.tracks = next.tracks.map((track) => {
+          if (track.id === id) {
+            return { ...track, relatedTrackIds: selectedRelatedTrackIds };
+          }
+          const relatedTrackIds = track.relatedTrackIds || [];
+          return selectedRelatedTrackIds.includes(track.id)
+            ? { ...track, relatedTrackIds: Array.from(new Set([...relatedTrackIds, id])) }
+            : { ...track, relatedTrackIds: relatedTrackIds.filter((relatedId) => relatedId !== id) };
+        });
       }
       return next;
     }));
@@ -978,6 +1046,11 @@ function App() {
         next.storyItems = next.storyItems.map((s) => ({
           ...s,
           trackIds: s.trackIds.filter((x) => x !== id),
+        }));
+      if (kind === "tracks")
+        next.tracks = next.tracks.map((track) => ({
+          ...track,
+          relatedTrackIds: (track.relatedTrackIds || []).filter((relatedId) => relatedId !== id),
         }));
       return next;
     });
@@ -1880,8 +1953,31 @@ function ModalView({
   const [instruments, setInstruments] = useState(
     editing && "instruments" in editing ? editing.instruments.join(", ") : "",
   );
-  const [notationUrl, setNotationUrl] = useState(
-    editing && "notationUrl" in editing ? editing.notationUrl : "",
+  const [sheetMusicUrl, setSheetMusicUrl] = useState(
+    editing && "derivedFromIds" in editing
+      ? editing.sheetMusicUrl || editing.notationUrl || ""
+      : "",
+  );
+  const [midiUrl, setMidiUrl] = useState(
+    editing && "derivedFromIds" in editing ? editing.midiUrl || "" : "",
+  );
+  const [midiFileName, setMidiFileName] = useState(
+    editing && "derivedFromIds" in editing ? editing.midiFileName || "" : "",
+  );
+  const [midiBarCount, setMidiBarCount] = useState(
+    editing && "derivedFromIds" in editing
+      ? String(editing.midiBarCount ?? 4)
+      : "4",
+  );
+  const [midiTimeNumerator, setMidiTimeNumerator] = useState(
+    editing && "derivedFromIds" in editing
+      ? String(editing.midiTimeNumerator ?? 4)
+      : "4",
+  );
+  const [midiTimeDenominator, setMidiTimeDenominator] = useState(
+    editing && "derivedFromIds" in editing
+      ? String(editing.midiTimeDenominator ?? 4)
+      : "4",
   );
   const nextTrackNumber = (active?.tracks.length || 0) + 1;
   const [trackNumber, setTrackNumber] = useState(
@@ -1911,8 +2007,23 @@ function ModalView({
         ? editing.motifAppearances.map((x) => x.leitmotifId)
         : [],
   );
+  const [selectedRelatedTracks, setSelectedRelatedTracks] = useState<string[]>(
+    editing && "motifAppearances" in editing
+      ? (editing.relatedTrackIds || [])
+      : [],
+  );
   const [selectedTracks, setSelectedTracks] = useState<string[]>(
-    editing && "trackIds" in editing ? editing.trackIds : [],
+    editing && "derivedFromIds" in editing && active
+      ? active.tracks
+          .filter((track) =>
+            track.motifAppearances.some(
+              (association) => association.leitmotifId === editing.id,
+            ),
+          )
+          .map((track) => track.id)
+      : editing && "trackIds" in editing
+        ? editing.trackIds
+        : [],
   );
   const [selectedStories, setSelectedStories] = useState<string[]>(
     editing && "storyItemIds" in editing ? editing.storyItemIds : [],
@@ -1924,7 +2035,9 @@ function ModalView({
     active?.collaborators || {},
   );
   const [error, setError] = useState("");
+  const [midiUploadError, setMidiUploadError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const midiFileInput = useRef<HTMLInputElement>(null);
   const paletteSoundtrack = modal === "soundtrack" ? soundtrackEditing : active;
   const colorUses = paletteSoundtrack
     ? [
@@ -1959,6 +2072,31 @@ function ModalView({
     color,
     names,
   }));
+  const handleMidiFile = (file?: File) => {
+    if (!file) return;
+    setMidiUploadError("");
+    if (!/\.midi?$/i.test(file.name)) {
+      setError("Choose a .mid or .midi file.");
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setMidiUploadError("MIDI files must be 1 MB or smaller.");
+      setError("");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string" || !reader.result.startsWith("data:")) {
+        setError("Could not read that MIDI file.");
+        return;
+      }
+      setMidiUrl(reader.result);
+      setMidiFileName(file.name);
+      setError("");
+    };
+    reader.onerror = () => setError("Could not read that MIDI file.");
+    reader.readAsDataURL(file);
+  };
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
@@ -2008,6 +2146,23 @@ function ModalView({
       setError("Add a name for this page.");
       return;
     }
+    if (modal === "motif") {
+      const barCount = Number(midiBarCount);
+      const beatsPerBar = Number(midiTimeNumerator);
+      const beatUnit = Number(midiTimeDenominator);
+      if (!Number.isInteger(barCount) || barCount < 1 || barCount > 128) {
+        setError("Enter a number of bars from 1 to 128.");
+        return;
+      }
+      if (!Number.isInteger(beatsPerBar) || beatsPerBar < 1 || beatsPerBar > 16) {
+        setError("The top number of the time signature must be from 1 to 16.");
+        return;
+      }
+      if (![2, 4, 8, 16].includes(beatUnit)) {
+        setError("Choose a time-signature beat value of 2, 4, 8, or 16.");
+        return;
+      }
+    }
     if (modal === "story")
       onSaveEntity("story", {
         name: entityName.trim(),
@@ -2028,9 +2183,15 @@ function ModalView({
         name: entityName.trim(),
         nameColor: nameColor || undefined,
         description: entityDescription,
-        notationUrl,
+        sheetMusicUrl,
+        midiUrl,
+        midiFileName,
+        midiBarCount: Number(midiBarCount),
+        midiTimeNumerator: Number(midiTimeNumerator),
+        midiTimeDenominator: Number(midiTimeDenominator),
         storyItemIds: selectedStories,
         derivedFromIds: derivedFrom,
+        trackIds: selectedTracks,
       });
     if (modal === "track")
       onSaveEntity("track", {
@@ -2044,6 +2205,7 @@ function ModalView({
           .map((x) => x.trim())
           .filter(Boolean),
         listeningUrl: trackLink,
+        relatedTrackIds: selectedRelatedTracks,
         motifAppearances: selectedMotifs.map((id) => {
           const existing =
             editing && "motifAppearances" in editing
@@ -2255,14 +2417,91 @@ function ModalView({
                   rows={4}
                 />
               </Field>
-              <Field label="Notation link">
+              <Field label="Sheet music link">
                 <input
                   type="url"
-                  value={notationUrl}
-                  onChange={(e) => setNotationUrl(e.target.value)}
-                  placeholder="Sheet music or MIDI URL"
+                  value={sheetMusicUrl}
+                  onChange={(e) => setSheetMusicUrl(e.target.value)}
+                  placeholder="Link to a score or sheet music"
                 />
               </Field>
+              <Field label="Upload MIDI file">
+                <input
+                  ref={midiFileInput}
+                  type="file"
+                  accept=".mid,.midi,audio/midi,audio/x-midi"
+                  style={{ display: "none" }}
+                  onChange={(event) => {
+                    handleMidiFile(event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+                {midiFileName ? (
+                  <div className="midi-upload-file-note">
+                    <span>{midiFileName}</span>
+                    <button
+                      className="midi-file-remove"
+                      type="button"
+                      onClick={() => {
+                        setMidiUrl("");
+                        setMidiFileName("");
+                        if (midiFileInput.current) midiFileInput.current.value = "";
+                      }}
+                    >
+                      Remove file
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    className="button button-outline midi-file-choose"
+                    type="button"
+                    onClick={() => midiFileInput.current?.click()}
+                  >
+                    <Upload size={15} /> Choose MIDI file
+                  </button>
+                )}
+                {midiUploadError && (
+                  <p className="midi-upload-warning" role="status">
+                    {midiUploadError}
+                  </p>
+                )}
+              </Field>
+              <div className="form-row midi-rhythm-fields">
+                <Field label="Number of bars">
+                  <input
+                    type="number"
+                    min="1"
+                    max="128"
+                    step="1"
+                    value={midiBarCount}
+                    onChange={(event) => setMidiBarCount(event.target.value)}
+                  />
+                </Field>
+                <Field label="Time signature">
+                  <div className="midi-time-signature">
+                    <input
+                      type="number"
+                      min="1"
+                      max="16"
+                      step="1"
+                      value={midiTimeNumerator}
+                      aria-label="Time signature top number"
+                      onChange={(event) => setMidiTimeNumerator(event.target.value)}
+                    />
+                    <span>/</span>
+                    <select
+                      value={midiTimeDenominator}
+                      aria-label="Time signature bottom number"
+                      onChange={(event) => setMidiTimeDenominator(event.target.value)}
+                    >
+                      <option value="2">2</option>
+                      <option value="4">4</option>
+                      <option value="8">8</option>
+                      <option value="16">16</option>
+                    </select>
+                  </div>
+                </Field>
+              </div>
               <Field label="Associated story items">
                 {active?.storyItems.length ? (
                   <CheckList
@@ -2278,6 +2517,30 @@ function ModalView({
                   <p className="field-note">
                     Create a story item first to link it here.
                   </p>
+                )}
+              </Field>
+              <Field label="Appears in tracks">
+                {active?.tracks.length ? (
+                  <CheckList
+                    className="associated-check-list"
+                    items={[...active.tracks]
+                      .sort((first, second) => {
+                        if (first.trackNumber === null) return second.trackNumber === null ? 0 : 1;
+                        if (second.trackNumber === null) return -1;
+                        return first.trackNumber - second.trackNumber;
+                      })
+                      .map((track) => ({
+                        id: track.id,
+                        name: track.trackNumber
+                          ? `${track.trackNumber}. ${track.name}`
+                          : track.name,
+                        nameColor: track.nameColor,
+                      }))}
+                    selected={selectedTracks}
+                    onChange={setSelectedTracks}
+                  />
+                ) : (
+                  <p className="field-note">Create a track first to link it here.</p>
                 )}
               </Field>
               <Field label="References">
@@ -2368,6 +2631,31 @@ function ModalView({
                   <p className="field-note">
                     Create a leitmotif first to link it here.
                   </p>
+                )}
+              </Field>
+              <Field label="Related tracks">
+                {active?.tracks.filter((track) => !editing || track.id !== editing.id).length ? (
+                  <CheckList
+                    className="associated-check-list"
+                    items={[...(active?.tracks || [])]
+                      .filter((track) => !editing || track.id !== editing.id)
+                      .sort((first, second) => {
+                        if (first.trackNumber === null) return second.trackNumber === null ? 0 : 1;
+                        if (second.trackNumber === null) return -1;
+                        return first.trackNumber - second.trackNumber;
+                      })
+                      .map((track) => ({
+                        id: track.id,
+                        name: track.trackNumber
+                          ? `${track.trackNumber}. ${track.name}`
+                          : track.name,
+                        nameColor: track.nameColor,
+                      }))}
+                    selected={selectedRelatedTracks}
+                    onChange={setSelectedRelatedTracks}
+                  />
+                ) : (
+                  <p className="field-note">Create another track first to relate it here.</p>
                 )}
               </Field>
             </>

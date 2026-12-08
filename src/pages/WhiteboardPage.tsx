@@ -37,7 +37,7 @@ type BoardNode = {
   entity: SoundtrackEntity;
 };
 
-type BoardLinkKind = "story-motif" | "story-track" | "track-motif" | "motif-reference";
+type BoardLinkKind = "story-motif" | "story-track" | "motif-track" | "motif-reference" | "track-track";
 type BoardFilter = "story" | "character" | "setting" | "theme" | "motif" | "track";
 type BoardEdge = {
   key: string;
@@ -73,16 +73,18 @@ const FILTERS: Array<{ key: BoardFilter; label: string; icon: typeof BookOpen }>
 
 const RELATION_FILTERS: Array<{ key: BoardLinkKind; label: string }> = [
   { key: "story-motif", label: "Associated with" },
-  { key: "story-track", label: "Appears in" },
-  { key: "track-motif", label: "Features" },
+  { key: "story-track", label: "Associated with" },
+  { key: "motif-track", label: "Appears in" },
   { key: "motif-reference", label: "References" },
+  { key: "track-track", label: "Related to" },
 ];
 
 const EDGE_COLORS: Record<BoardLinkKind, string> = {
   "story-motif": "#e63946",
   "story-track": "#d99712",
-  "track-motif": "#2878d0",
+  "motif-track": "#2878d0",
   "motif-reference": "#9b4de0",
+  "track-track": "#2f7d5a",
 };
 
 function boardKey(kind: BoardNodeKind, id: string): string {
@@ -131,21 +133,26 @@ function buildEdges(soundtrack: Soundtrack, nodes: BoardNode[]): BoardEdge[] {
   const seen = new Set<string>();
   const add = (from: string, to: string, kind: BoardLinkKind) => {
     if (!nodeKeys.has(from) || !nodeKeys.has(to) || from === to) return;
+    if (kind === "track-track" && from.localeCompare(to) > 0) [from, to] = [to, from];
     const key = `${kind}:${from}:${to}`;
     if (seen.has(key)) return;
     seen.add(key);
     const defaultLabel: Record<BoardLinkKind, string> = {
       "story-motif": "Associated with",
-      "story-track": "Appears in",
-      "track-motif": "Features",
+      "story-track": "Associated with",
+      "motif-track": "Appears in",
       "motif-reference": "References",
+      "track-track": "Related to",
     };
+    const legacyKey = kind === "motif-track" ? `track-motif:${to}:${from}` : undefined;
     edges.push({
       key,
       from,
       to,
       kind,
-      label: soundtrack.boardEdgeLabels?.[key] || defaultLabel[kind],
+      label: soundtrack.boardEdgeLabels?.[key]
+        || (legacyKey ? soundtrack.boardEdgeLabels?.[legacyKey] : undefined)
+        || defaultLabel[kind],
     });
   };
 
@@ -166,8 +173,11 @@ function buildEdges(soundtrack: Soundtrack, nodes: BoardNode[]): BoardEdge[] {
     }
   }
   for (const track of soundtrack.tracks) {
+    for (const relatedTrackId of track.relatedTrackIds || []) {
+      add(boardKey("track", track.id), boardKey("track", relatedTrackId), "track-track");
+    }
     for (const motifLink of track.motifAppearances || []) {
-      add(boardKey("track", track.id), boardKey("motif", motifLink.leitmotifId), "track-motif");
+      add(boardKey("motif", motifLink.leitmotifId), boardKey("track", track.id), "motif-track");
     }
   }
   return edges;
@@ -214,7 +224,8 @@ function edgePath(from: Point, to: Point): string {
 function EdgeIcons({ kind }: { kind: BoardLinkKind }) {
   if (kind === "story-motif") return <><BookOpen size={12} /><Music2 size={12} /></>;
   if (kind === "story-track") return <><BookOpen size={12} /><AudioLines size={12} /></>;
-  if (kind === "track-motif") return <><AudioLines size={12} /><Music2 size={12} /></>;
+  if (kind === "motif-track") return <><Music2 size={12} /><AudioLines size={12} /></>;
+  if (kind === "track-track") return <><AudioLines size={12} /><AudioLines size={12} /></>;
   return <><Music2 size={12} /><Music2 size={12} /></>;
 }
 
@@ -260,8 +271,9 @@ export default function WhiteboardPage({
   const [visibleRelationships, setVisibleRelationships] = useState<Record<BoardLinkKind, boolean>>({
     "story-motif": true,
     "story-track": true,
-    "track-motif": true,
+    "motif-track": true,
     "motif-reference": true,
+    "track-track": true,
   });
 
   useEffect(() => {
@@ -694,8 +706,9 @@ export default function WhiteboardPage({
     setVisibleRelationships({
       "story-motif": true,
       "story-track": true,
-      "track-motif": true,
+      "motif-track": true,
       "motif-reference": true,
+      "track-track": true,
     });
     setShowRelationshipLabels(true);
     if (canEdit) {
@@ -763,7 +776,7 @@ export default function WhiteboardPage({
               <marker id="whiteboard-arrow-story-track" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#d99712" />
               </marker>
-              <marker id="whiteboard-arrow-track-motif" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <marker id="whiteboard-arrow-motif-track" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#2878d0" />
               </marker>
             </defs>
@@ -776,8 +789,8 @@ export default function WhiteboardPage({
                 ? "url(#whiteboard-arrow-reference)"
                 : edge.kind === "story-track"
                   ? "url(#whiteboard-arrow-story-track)"
-                  : edge.kind === "track-motif"
-                    ? "url(#whiteboard-arrow-track-motif)"
+                  : edge.kind === "motif-track"
+                    ? "url(#whiteboard-arrow-motif-track)"
                     : undefined;
               return (
                   <g key={edge.key} className={`whiteboard-edge edge-${edge.kind}`}>

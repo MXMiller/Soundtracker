@@ -136,7 +136,7 @@ export default function SoundtrackPage({
           </div>
           <h1 style={{ color: soundtrack.nameColor }}>{soundtrack.name}</h1>
           <div className="hero-composers">
-            Original music by{" "}
+            By{" "}
             {soundtrack.composers.join(", ") || "Unknown composer"}
           </div>
           {soundtrack.listeningUrl && (

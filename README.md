@@ -21,7 +21,7 @@ On the web app, visitors without an account can browse open and public soundtrac
 A soundtrack has a title, one or more composers, an optional description and external listening link, a visibility setting, and an optional custom color. Its contents are organized into four views:
 
 - **Story view:** Characters, settings, themes, and other story items. Each can have a description, custom color, musical key, instruments, and associations with leitmotifs and tracks. Story items have individual detail pages.
-- **Leitmotifs:** Musical ideas with descriptions, optional external notation links, associated story items, and references to other leitmotifs. Detail pages show both **References** and **Referenced by**.
+- **Leitmotifs:** Musical ideas with descriptions, separate optional sheet-music links and MIDI files, associated story items, and references to other leitmotifs. Users can upload a MIDI file up to 1 MB and set its bar count and time signature; the piano-roll visualizer shows bar lines and beat guides. Detail pages show both **References** and **Referenced by**.
 - **Tracklist:** Tracks have a number, title, composer(s), description, optional external listening link, and type: **Score**, **Song**, or **Musical Number**. Tracks can list leitmotif appearances with track and story timestamps or descriptions. The track type appears on the track detail page. Tracks sort by number and can be reordered by dragging or changing a track's number. New tracks use the soundtrack's composer(s) by default.
 - **Whiteboard:** A navigable graph of story items, leitmotifs, tracks, and their associations. Nodes can be moved and linked; relationship labels can be edited. Filters show or hide node and relationship types. The board includes zoom, pan, fullscreen, a minimap, and a reset-to-default layout control.
 
@@ -94,10 +94,7 @@ Authentication email confirmation and password recovery depend on Supabase Auth 
 
 ![System design](./repo_assets/Soundtracker_system_design.png)
 
-## Strech goals
+## Possible future improvements
 
-- Paid tier of Supabase. 
-- Upload profile pictures. 
-- Upload audio files for tracks. 
-- Embeded spotify player for released tracks?
-- Human-coded version. 
+- More database storage and support for profile pictures or soundtrack cover art.
+- Optional embedded players for external music links.
