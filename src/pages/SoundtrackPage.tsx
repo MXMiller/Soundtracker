@@ -128,7 +128,7 @@ export default function SoundtrackPage({
           <div className="orb orb-two" />
           <div className="hero-lines" />
         </div>
-        <div className="hero-info">
+        <div className={`hero-info${!soundtrack.description.trim() && soundtrack.listeningUrl ? " no-description-with-listening-link" : ""}${!soundtrack.description.trim() && !soundtrack.listeningUrl ? " no-description-no-listening-link" : ""}`}>
           <div className="eyebrow">
             <span className={`visibility-dot ${soundtrack.visibility}`} />
             {soundtrack.visibility} soundtrack{" "}
@@ -150,10 +150,7 @@ export default function SoundtrackPage({
               <ExternalLink size={15} /> Open listening link
             </a>
           )}
-          <p>
-            {soundtrack.description ||
-              "A collection of musical themes, characters, and places."}
-          </p>
+          {soundtrack.description.trim() && <p>{soundtrack.description}</p>}
           <div className="hero-meta">
             <span>
               <Clock3 size={14} /> Updated {niceDate(soundtrack.updatedAt)}

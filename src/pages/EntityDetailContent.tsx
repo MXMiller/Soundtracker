@@ -206,7 +206,7 @@ export function EntityDetailContent({
               </>
             )}
           </div>
-          <p>{entity.description || "No description added yet."}</p>
+          {entity.description.trim() && <p>{entity.description}</p>}
         </div>
         {canEdit && (
           <div className="entity-page-actions">

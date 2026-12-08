@@ -58,6 +58,13 @@ type Section = SoundtrackSection;
 type Page = ViewPage;
 type Modal = ModalType;
 type Entity = SoundtrackEntity;
+const STORY_ITEM_DEFAULT_DESCRIPTIONS: Partial<Record<StoryType, string>> = {
+  Character: "A person in a story.",
+  Setting: "A place in a story.",
+  Theme: "A recurring idea in a story.",
+};
+const LEITMOTIF_DEFAULT_DESCRIPTION = "A musical idea that represents a person, place, or thing in a story.";
+const TRACK_DEFAULT_DESCRIPTION = "A score, song, or musical number in a soundtrack.";
 type PendingDeletion =
   | { type: "entity"; section: Section; id: string }
   | { type: "soundtrack"; item: Soundtrack };
@@ -1939,14 +1946,21 @@ function ModalView({
   const [entityName, setEntityName] = useState(
     editing && "id" in editing && !("ownerId" in editing) ? editing.name : "",
   );
-  const [entityDescription, setEntityDescription] = useState(
-    editing && "id" in editing && !("ownerId" in editing)
-      ? editing.description
-      : "",
-  );
-  const [entityType, setEntityType] = useState<StoryType>(
-    editing && "type" in editing ? editing.type : "Character",
-  );
+  const initialStoryType = editing && "type" in editing
+    ? editing.type as StoryType
+    : "Character";
+  const [entityType, setEntityType] = useState<StoryType>(initialStoryType);
+  const defaultEntityDescription = modal === "story"
+    ? STORY_ITEM_DEFAULT_DESCRIPTIONS[entityType] || ""
+    : modal === "motif"
+      ? LEITMOTIF_DEFAULT_DESCRIPTION
+      : modal === "track"
+        ? TRACK_DEFAULT_DESCRIPTION
+        : "";
+  const existingEntityDescription = editing && "id" in editing && !("ownerId" in editing)
+    ? editing.description
+    : "";
+  const [entityDescription, setEntityDescription] = useState<string>(existingEntityDescription);
   const [musicalKey, setMusicalKey] = useState(
     editing && "musicalKey" in editing ? editing.musicalKey : "",
   );
@@ -2338,7 +2352,7 @@ function ModalView({
                 <textarea
                   value={entityDescription}
                   onChange={(e) => setEntityDescription(e.target.value)}
-                  placeholder="Tell us more about this part of the story…"
+                  placeholder={defaultEntityDescription}
                   rows={4}
                 />
               </Field>
@@ -2413,7 +2427,7 @@ function ModalView({
                 <textarea
                   value={entityDescription}
                   onChange={(e) => setEntityDescription(e.target.value)}
-                  placeholder="Describe how the theme sounds or changes…"
+                  placeholder={defaultEntityDescription}
                   rows={4}
                 />
               </Field>
@@ -2604,7 +2618,7 @@ function ModalView({
                 <textarea
                   value={entityDescription}
                   onChange={(e) => setEntityDescription(e.target.value)}
-                  placeholder="What happens in this track?"
+                  placeholder={defaultEntityDescription}
                   rows={3}
                 />
               </Field>

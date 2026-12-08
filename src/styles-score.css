@@ -471,6 +471,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   margin-bottom: 0;
 }
 
+.hero-info.no-description-with-listening-link .external-resource {
+  margin-bottom: 11px;
+}
+
+.hero-info.no-description-no-listening-link .hero-composers {
+  margin-bottom: 11px;
+}
+
 .hero-meta svg {
   color: #9c4439;
 }
@@ -606,6 +614,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   min-height: 42px;
   color: #666861;
   font-size: 10px;
+}
+
+.entity-card .entity-card-description {
+  box-sizing: border-box;
+  height: 42px;
+  min-height: 42px;
+  max-height: 42px;
+  margin: 0 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .entity-tags span, .track-motif-list span {
@@ -2578,6 +2597,10 @@ body, .main-area {
   background: #fff;
 }
 
+.modal {
+  overscroll-behavior-y: contain;
+}
+
 .modal-backdrop {
   background: #151515c9;
 }
@@ -2784,7 +2807,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 .card-description {
+  display: block;
+  box-sizing: border-box;
+  height: 42px;
   min-height: 42px;
+  max-height: 42px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .appearance-row span, .track-appearance span, .track-subtitle, .detail-empty {
@@ -2909,7 +2939,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .track-description-column {
   flex: 0 1 31%;
   min-width: 100px;
+  height: 24px;
   margin-right: 0;
+  overflow: hidden;
   padding: 0 8px 0 0;
   color: #333;
   font-family: var(--handwriting);
@@ -2917,6 +2949,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-weight: 500;
   line-height: 1.15;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .track-features {
@@ -3054,6 +3088,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .track-description-column {
     grid-column: 3 / -1;
     grid-row: 2;
+    height: 27px;
     padding: 3px 0 0;
     text-align: left;
   }

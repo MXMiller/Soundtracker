@@ -7,3 +7,4 @@
 | 11/30/26 | 7 hrs  | Visual tweaks. Added downloadable local html version. Added whiteboard view with relationships, visibility options, and a mini-map. |
 | 12/03/26 | 2 hrs  | Worked on user login/email verification. |
 | 12/07/26 | 7 hrs  | Worked on user auth and password reset. Added midi visual. Related tracks. Visual tweaks. |
+| 12/08/26 | 1 hrs. | Visual/layout tweaks. | 

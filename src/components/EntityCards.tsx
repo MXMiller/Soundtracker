@@ -26,6 +26,10 @@ import { MidiBannerPreview } from "./MidiVisualizer";
 type Entity = SoundtrackEntity;
 type Page = ViewPage;
 
+function firstDescriptionLine(description: string): string {
+  return description.split(/\r?\n/, 1)[0].trim();
+}
+
 export function PageSearch({
   page,
   query,
@@ -95,6 +99,7 @@ export function SoundtrackCard({
   onDragEnd?: () => void;
 }) {
   const bannerColor = item.nameColor || "#292929";
+  const descriptionPreview = firstDescriptionLine(item.description);
   return (
     <article
       className={`soundtrack-card${isDragging ? " is-dragging" : ""}${isDropTarget ? " is-drop-target" : ""}`}
@@ -137,9 +142,7 @@ export function SoundtrackCard({
             </>
           )}
         </div>
-        <p className="card-description">
-          {item.description || "A musical world waiting to be explored."}
-        </p>
+        <p className="card-description">{descriptionPreview}</p>
         <div className="card-bottom">
           <span>
             <AudioLines size={14} />
@@ -185,6 +188,7 @@ export function StoryCard({
   onDrop?: (event: React.DragEvent<HTMLElement>) => void;
   onDragEnd?: () => void;
 }) {
+  const descriptionPreview = firstDescriptionLine(item.description);
   return (
     <article
       className={`entity-card${isDragging ? " is-dragging" : ""}${isDropTarget ? " is-drop-target" : ""}`}
@@ -221,7 +225,7 @@ export function StoryCard({
         >
           {item.name}
         </button>
-        <p>{item.description || "A story element connected to the music."}</p>
+        <p className="entity-card-description">{descriptionPreview}</p>
         <div className="entity-tags">
           {item.musicalKey && (
             <span>
@@ -283,6 +287,7 @@ export function MotifCard({
   onDrop?: (event: React.DragEvent<HTMLElement>) => void;
   onDragEnd?: () => void;
 }) {
+  const descriptionPreview = firstDescriptionLine(item.description);
   return (
     <article
       className={`entity-card motif-card${isDragging ? " is-dragging" : ""}${isDropTarget ? " is-drop-target" : ""}`}
@@ -327,7 +332,7 @@ export function MotifCard({
         >
           {item.name}
         </button>
-        <p>{item.description || "A musical idea woven into this story."}</p>
+        <p className="entity-card-description">{descriptionPreview}</p>
         <div className="entity-tags">
           {item.storyItemIds.slice(0, 2).map((id) => {
             const story = active.storyItems.find((s) => s.id === id);
@@ -395,6 +400,7 @@ export function TrackCard({
   isDragging?: boolean;
   isDropTarget?: boolean;
 }) {
+  const descriptionPreview = firstDescriptionLine(item.description);
   const features = item.motifAppearances
     .map((appearance) =>
       active.leitmotifs.find((motif) => motif.id === appearance.leitmotifId),
@@ -439,7 +445,7 @@ export function TrackCard({
         </div>
       </div>
       <div className="track-description-column">
-        {item.description || "No description yet"}
+        {descriptionPreview}
       </div>
       <div className="track-features">
         <small>FEATURES</small>
