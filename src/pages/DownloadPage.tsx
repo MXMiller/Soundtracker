@@ -145,7 +145,7 @@ export default function DownloadPage({
   <body>
     <div id="root"></div>
     <script>window.__SOUNDTRACKER_OFFLINE_BOOTSTRAP__=${json};</script>
-    <script type="module">${inlineApp}</script>
+    <script>${inlineApp}</script>
   </body>
 </html>`;
       const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
