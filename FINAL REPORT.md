@@ -17,15 +17,15 @@ Demo video
 ![Demo video](./repo_assets/Soundtracker_demo.mp4)
 
 ### What did you learn? (at least 3 key learnings)
-I learned how to use supabase to send authentication emails from a custom email. 
-i learned how to host a website on Cloudflare workers. 
-I learned how to use AI to build an app. 
+- I learned how to use supabase to send authentication emails from a custom email. 
+- I learned how to host a website on Cloudflare workers. 
+- I learned how to use AI to build an app. 
 
 ### Does your project integrate with AI? If yes, describe.
-No. The app does not use any AI. 
+No. The app itself does not use any AI. 
 
 ### How did you use AI to build your project?
-I used ChatGPT Codex for coding the frontend and backend. 
+ChatGPT Codex did basically all the coding. 
 
 ### Why this project is interesting to you
 I love analyzing and writing soundtracks so I made this to help me do that. 
