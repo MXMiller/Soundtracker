@@ -11,10 +11,13 @@ Database Tech Stack
 ![Database Tech Stack](./repo_assets/Soundtracker_system_design.png)
 
 ### Demo video or GIF
-"insert demo video"
+Demo video
+![Demo video](./repo_assets/Soundtracker_demo.mp4)
 
 ### What did you learn? (at least 3 key learnings)
-Supabase and Cloudflare
+I learned how to use supabase to send authentication emails from a custom email. 
+i learned how to host a website on Cloudflare workers. 
+I learned how to use AI to build an app. 
 
 ### Does your project integrate with AI? If yes, describe.
 No. The app does not use any AI. 
@@ -26,4 +29,4 @@ I used ChatGPT Codex for coding the frontend and backend.
 I love analyzing and writing soundtracks so I made this to help me do that. 
 
 ### Explanation of failover strategy, scaling, performance, authentication, concurrency (if applicable)
-I'm using the free tiers for everything so thers not much storage. Because of that you can't uplaod pfps or audio files because those take storage. 
+It uses supabase for storage and authentication. I'm using the free tiers for everything so there's not much storage. Because of that you can't uplaod pfps or audio files. 
