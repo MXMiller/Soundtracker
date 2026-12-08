@@ -2,7 +2,7 @@
 
 Soundtracker is an app for developing your own soundtracks or analyzing other people's soundtracks.
 
-Web app: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller.workers.dev)
+Web app URL: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller.workers.dev)
 
 ## What you can do
 

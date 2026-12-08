@@ -3,7 +3,7 @@
 ### Project summary
 Soundtracker is an app for developing your own soundtracks or analyzing other people's soundtracks. You can keep track of characters, leitmotifs, tracks, and the relationships between them. 
 
-Web app: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller.workers.dev)
+Web app URL: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller.workers.dev)
 
 ### Diagrams
 Database ERD
