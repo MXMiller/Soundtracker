@@ -17,18 +17,18 @@ Demo video
 ![Demo video](./repo_assets/Soundtracker_demo.mp4)
 
 ### What did you learn? (at least 3 key learnings)
-- I learned how to use supabase to send authentication emails from a custom email. 
-- I learned how to host a website on Cloudflare workers. 
-- I learned how to use AI to build an app. 
+- Vibe-coding an app with AI. It's very powerful. If i wanted something changed it helped to give it a specific example from somewhere else in the app, like "make this text the same size and font as the 'insert specific text here' text". Sometimes it does something wrong or adds some random detail that I need to tell it to fix. It comes with a major downside; I don't actually know the code. If I change something, I don't know if that change will have unintended consequences somewhere else. I don't really understand how anything works under the hood, just how it appears on the surface. 
+- Sending automated emails. Supabase by default can only send automated emails to emaiols connected to that supabase project. In order to send auth emails to other users I had to make a new email for the app. Since I didnt ahve a domain for a buisness email, I made a seperate personal email specificly for soundtracker, make an app password for that email, and put info into supabase. 
+- Hosting a website with cloudflare workers. I hosted my website from a github repo on cloudflare. A cloudflare worker is a like a bot. Mine automatically builds by web app every time I push to my github repo. Since I didn't want to pay for a domain, my app uses a default worker url. Different pages on the website don't have unique urls so you can't send a link to a specific soudntrack. This would likely be fixed by a custom domain, but like I said, that costs money. 
 
 ### Does your project integrate with AI? If yes, describe.
 No. The app itself does not use any AI. 
 
 ### How did you use AI to build your project?
-ChatGPT Codex did basically all the coding. 
+ChatGPT Codex did basically all the coding. I told it what to do and tested the app throughout. 
 
 ### Why this project is interesting to you
-I love analyzing and writing soundtracks so I made this to help me do that. 
+I love analyzing and writing soundtracks so I made this app to help me do that. 
 
 ### Explanation of failover strategy, scaling, performance, authentication, concurrency (if applicable)
 It uses supabase for storage and authentication. I'm using the free tiers for everything so there's not much storage. Because of that you can't uplaod pfps or audio files. 

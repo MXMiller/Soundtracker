@@ -3,3 +3,4 @@ dist/
 *.tsbuildinfo
 .env*
 supabase-app-setup.sql
+collaboration.pdf
