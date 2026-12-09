@@ -26,10 +26,10 @@ https://github.com/user-attachments/assets/18ee4995-6d10-48f1-8d79-dd1ddd5850e6
 No. The app itself does not use any AI. 
 
 ### How did you use AI to build your project?
-ChatGPT Codex did basically all the coding. I told it what to do and tested the app throughout. 
+ChatGPT Codex did basically all the coding. I told it what to do and tested the app, making sure everything worked and looked how I wanted it to. 
 
 ### Why this project is interesting to you
-I love analyzing and writing soundtracks so I made this app to help me do that. 
+I love listening to and writing soundtracks for my favorite media. Until now I've just used text documents to keep track of things, but it's hard to keep track of connections like that. So I made this app to help organize everything in a soundtrack and how it connects to everything else.  
 
 ### Explanation of failover strategy, scaling, performance, authentication, concurrency (if applicable)
 It uses supabase for storage and authentication. I'm using the free tiers for everything so there's not much storage. Because of that you can't uplaod pfps or audio files. 
