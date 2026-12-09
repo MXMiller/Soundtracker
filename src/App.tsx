@@ -45,6 +45,7 @@ import {
   profileInitials,
 } from "./utils";
 import AuthPage, { type AuthCredentials } from "./components/AuthPage";
+import ComposerPicker from "./components/ComposerPicker";
 import ProfilePage from "./pages/ProfilePage";
 import AboutPageCards from "./pages/AboutPageCards";
 import DownloadPage from "./pages/DownloadPage";
@@ -1962,10 +1963,10 @@ function ModalView({
     : "";
   const [entityDescription, setEntityDescription] = useState<string>(existingEntityDescription);
   const [musicalKey, setMusicalKey] = useState(
-    editing && "musicalKey" in editing ? editing.musicalKey : "",
+    editing && "musicalKey" in editing ? editing.musicalKey || "" : "",
   );
   const [instruments, setInstruments] = useState(
-    editing && "instruments" in editing ? editing.instruments.join(", ") : "",
+    editing && "instruments" in editing ? (editing.instruments || []).join(", ") : "",
   );
   const [sheetMusicUrl, setSheetMusicUrl] = useState(
     editing && "derivedFromIds" in editing
@@ -2073,6 +2074,10 @@ function ModalView({
         })),
       ]
     : [];
+  const soundtrackComposerOptions = Array.from(new Set([
+    ...(active?.composers || []),
+    ...(active?.tracks.flatMap((track) => track.composers) || []),
+  ].map((composer) => composer.trim()).filter(Boolean)));
   const usedColorMap = new Map<string, string[]>();
   colorUses.forEach(({ name: colorName, color }) => {
     if (!color) return;
@@ -2197,6 +2202,11 @@ function ModalView({
         name: entityName.trim(),
         nameColor: nameColor || undefined,
         description: entityDescription,
+        musicalKey,
+        instruments: instruments
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean),
         sheetMusicUrl,
         midiUrl,
         midiFileName,
@@ -2213,6 +2223,7 @@ function ModalView({
         nameColor: nameColor || undefined,
         trackType,
         description: entityDescription,
+        musicalKey,
         trackNumber: trackNumber ? Number(trackNumber) : null,
         composers: trackComposers
           .split(",")
@@ -2431,6 +2442,22 @@ function ModalView({
                   rows={4}
                 />
               </Field>
+              <div className="form-row">
+                <Field label="Associated key">
+                  <input
+                    value={musicalKey}
+                    onChange={(e) => setMusicalKey(e.target.value)}
+                    placeholder="e.g. D minor"
+                  />
+                </Field>
+                <Field label="Associated instruments" hint="Comma separated">
+                  <input
+                    value={instruments}
+                    onChange={(e) => setInstruments(e.target.value)}
+                    placeholder="Piano, violin, synth…"
+                  />
+                </Field>
+              </div>
               <Field label="Sheet music link">
                 <input
                   type="url"
@@ -2607,11 +2634,18 @@ function ModalView({
                   </select>
                 </Field>
               </div>
-              <Field label="Composer(s)" hint="Comma separated">
-                <input
+              <Field label="Composer(s)" hint="Choose existing composers or add a new name">
+                <ComposerPicker
                   value={trackComposers}
-                  onChange={(e) => setTrackComposers(e.target.value)}
-                  placeholder="Composer name"
+                  options={soundtrackComposerOptions}
+                  onChange={setTrackComposers}
+                />
+              </Field>
+              <Field label="Key">
+                <input
+                  value={musicalKey}
+                  onChange={(e) => setMusicalKey(e.target.value)}
+                  placeholder="e.g. D minor"
                 />
               </Field>
               <Field label="Description">

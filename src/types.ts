@@ -24,6 +24,8 @@ export interface Leitmotif {
   name: string
   nameColor?: string
   description: string
+  musicalKey?: string
+  instruments?: string[]
   sheetMusicUrl: string
   midiUrl: string
   midiFileName?: string
@@ -57,6 +59,7 @@ export interface Track {
   trackType?: TrackType
   composers: string[]
   description: string
+  musicalKey?: string
   trackNumber: number | null
   listeningUrl: string
   motifAppearances: TrackMotif[]

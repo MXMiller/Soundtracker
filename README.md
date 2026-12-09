@@ -96,5 +96,7 @@ Authentication email confirmation and password recovery depend on Supabase Auth 
 
 ## Possible future improvements
 
-- More database storage and support for profile pictures or soundtrack cover art.
-- Optional embedded players for external music links.
+- More database storage and support for profile pictures or soundtrack cover art. 
+- Optional embedded players for external music links. 
+- Comment section for open soundtracks. 
+- Make a human-made version. 

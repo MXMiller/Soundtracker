@@ -1390,27 +1390,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   gap: 8px 24px;
 }
 
-.track-meta-item {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.track-meta-item small {
-  color: #555;
-  font-family: "Courier New", monospace;
-  font-size: 9px;
-  letter-spacing: .6px;
-  text-transform: uppercase;
-}
-
-.track-meta-item span {
-  color: #333;
-  font-family: var(--handwriting);
-  font-size: 18px;
-  line-height: 1.1;
-}
-
 .entity-header-details .external-resource {
   align-self: center;
 }
@@ -2757,6 +2736,52 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   border-top: 0;
 }
 
+.composer-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.composer-picker-list {
+  max-height: 117px;
+  overscroll-behavior: contain;
+}
+
+.composer-picker-add button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid #c9c9c5;
+  border-radius: 2px;
+  background: #fff;
+  color: #333;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.composer-picker-add button:not(:disabled):hover {
+  background: #ededeb;
+}
+
+.composer-picker-add {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.composer-picker-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.composer-picker-add button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
 .appearance-row strong {
   font-size: 18px;
 }
@@ -2985,6 +3010,34 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   line-height: 1.05;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.track-feature-content {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.track-features .track-feature-names {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  padding-right: 4px;
+  text-overflow: ellipsis;
+}
+
+.track-features .track-key-signature {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin-left: auto;
+  color: #555;
+  font-size: 16px;
+  line-height: 1.05;
 }
 
 .appearance-edit-button {

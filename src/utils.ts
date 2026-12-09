@@ -56,12 +56,15 @@ export function normalizeStoryItemTypes(soundtrack: Soundtrack): Soundtrack {
       const { notationUrl, ...currentItem } = legacyItem;
       return {
         ...currentItem,
+        musicalKey: item.musicalKey || "",
+        instruments: item.instruments || [],
         sheetMusicUrl: item.sheetMusicUrl || notationUrl || "",
         midiUrl: item.midiUrl || "",
       };
     }),
     tracks: soundtrack.tracks.map((track) => ({
       ...track,
+      musicalKey: track.musicalKey || "",
       relatedTrackIds: track.relatedTrackIds || [],
     })),
   };

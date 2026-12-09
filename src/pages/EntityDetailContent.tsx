@@ -164,6 +164,16 @@ export function EntityDetailContent({
                 )}
               </>
             )}
+            {isMotif && (
+              <>
+                {(entity as Leitmotif).musicalKey && (
+                  <InfoBlock label="Associated key" value={(entity as Leitmotif).musicalKey || ""} />
+                )}
+                {(entity as Leitmotif).instruments?.length ? (
+                  <InfoBlock label="Associated instruments" value={(entity as Leitmotif).instruments!.join(" · ")} />
+                ) : null}
+              </>
+            )}
             {isMotif && sheetMusicUrl && (
               <a
                 className="external-resource"
@@ -182,15 +192,12 @@ export function EntityDetailContent({
                 </div>
                 <div className="track-number-type">
                   {(entity as Track).trackNumber !== null && (
-                    <div className="track-meta-item">
-                      <small>Track number</small>
-                      <span>{(entity as Track).trackNumber}</span>
-                    </div>
+                    <InfoBlock label="Track number" value={String((entity as Track).trackNumber)} />
                   )}
-                  <div className="track-meta-item">
-                    <small>Track type</small>
-                    <span>{(entity as Track).trackType || "Score"}</span>
-                  </div>
+                  <InfoBlock label="Track type" value={(entity as Track).trackType || "Score"} />
+                  {(entity as Track).musicalKey && (
+                    <InfoBlock label="Key" value={(entity as Track).musicalKey || ""} />
+                  )}
                 </div>
                 {(entity as Track).listeningUrl && (
                   <a

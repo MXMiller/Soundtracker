@@ -135,7 +135,9 @@ export function SoundtrackCard({
           </button>
         </div>
         <div className="card-byline">
-          Written by: {item.composers.join(", ") || "Unknown composer"}
+          {item.composers.length
+            ? `Written by: ${item.composers.join(", ")}`
+            : "Composer not listed"}
           {!isMine && (
             <>
               <span>·</span> Shared by <button className="inline-profile-link" onClick={() => onOpenProfile?.(item.ownerId)}>{item.ownerName}</button>
@@ -334,6 +336,15 @@ export function MotifCard({
         </button>
         <p className="entity-card-description">{descriptionPreview}</p>
         <div className="entity-tags">
+          {item.musicalKey && (
+            <span>
+              <Music2 size={12} />
+              {item.musicalKey}
+            </span>
+          )}
+          {item.instruments?.slice(0, 1).map((instrument) => (
+            <span key={instrument}>{instrument}</span>
+          ))}
           {item.storyItemIds.slice(0, 2).map((id) => {
             const story = active.storyItems.find((s) => s.id === id);
             const StoryIcon = story ? getStoryItemIcon(story.type) : BookOpen;
@@ -449,16 +460,23 @@ export function TrackCard({
       </div>
       <div className="track-features">
         <small>FEATURES</small>
-        <span>
-          {features.length
-            ? features.map((motif, index) => (
-                <Fragment key={motif.id}>
-                  <span style={{ color: motif.nameColor }}>{motif.name}</span>
-                  {index < features.length - 1 ? ", " : ""}
-                </Fragment>
-              ))
-            : "No leitmotifs"}
-        </span>
+        <div className="track-feature-content">
+          <span className="track-feature-names">
+            {features.length
+              ? features.map((motif, index) => (
+                  <Fragment key={motif.id}>
+                    <span style={{ color: motif.nameColor }}>{motif.name}</span>
+                    {index < features.length - 1 ? ", " : ""}
+                  </Fragment>
+                ))
+              : "No leitmotifs"}
+          </span>
+          {item.musicalKey && (
+            <span className="track-key-signature">
+              <Music2 size={12} /> {item.musicalKey}
+            </span>
+          )}
+        </div>
       </div>
       {canEdit && (
         <div className="track-row-actions">
