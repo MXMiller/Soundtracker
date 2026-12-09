@@ -14,7 +14,8 @@ Database Tech Stack
 
 ### Demo video or GIF
 Demo video
-![Demo video](./repo_assets/Soundtracker_demo.mp4)
+
+https://github.com/MXMiller/Soundtracker/issues/5#issue-6906222163
 
 ### What did you learn? (at least 3 key learnings)
 - Vibe-coding an app with AI. It's very powerful. If i wanted something changed it helped to give it a specific example from somewhere else in the app, like "make this text the same size and font as the 'insert specific text here' text". Sometimes it does something wrong or adds some random detail that I need to tell it to fix. It comes with a major downside; I don't actually know the code. If I change something, I don't know if that change will have unintended consequences somewhere else. I don't really understand how anything works under the hood, just how it appears on the surface. 
