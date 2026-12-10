@@ -108,5 +108,6 @@ Authentication email confirmation and password recovery depend on Supabase Auth 
 - Custom linked images for story items, leitmotifs, and other things not tied to a linked album/playlist. 
 - Custom instruments/soundfonts for midi playback. 
 - Custom domain with page specific urls. 
-- More database storage and support for profile pictures or soundtrack cover art. 
+- More database storage. 
+- Profile pictures. 
 - Make a human-made version. 
