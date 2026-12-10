@@ -23,22 +23,20 @@ export default function LeitmotifsPage({
   onReorder,
 }: LeitmotifsPageProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; position: "before" | "after" } | null>(null);
 
-  function dropMotif(event: React.DragEvent<HTMLElement>, targetId: string) {
+  function dropMotif(event: React.DragEvent<HTMLElement>, targetId: string, position: "before" | "after") {
     event.preventDefault();
     event.stopPropagation();
     const sourceId = event.dataTransfer.getData("text/plain") || draggedId;
     if (!sourceId || sourceId === targetId) return;
-    const orderedIds = soundtrack.leitmotifs.map((item) => item.id);
-    const sourceIndex = orderedIds.indexOf(sourceId);
+    const orderedIds = soundtrack.leitmotifs.map((item) => item.id).filter((id) => id !== sourceId);
     const targetIndex = orderedIds.indexOf(targetId);
-    if (sourceIndex < 0 || targetIndex < 0) return;
-    orderedIds.splice(sourceIndex, 1);
-    orderedIds.splice(targetIndex, 0, sourceId);
+    if (!soundtrack.leitmotifs.some((item) => item.id === sourceId) || targetIndex < 0) return;
+    orderedIds.splice(targetIndex + (position === "after" ? 1 : 0), 0, sourceId);
     onReorder(orderedIds);
     setDraggedId(null);
-    setDropTargetId(null);
+    setDropTarget(null);
   }
   if (soundtrack.leitmotifs.length === 0) {
     return (
@@ -73,7 +71,7 @@ export default function LeitmotifsPage({
           onDelete={() => onDelete(item.id)}
           canReorder={canEdit}
           isDragging={draggedId === item.id}
-          isDropTarget={dropTargetId === item.id && draggedId !== item.id}
+          isDropTarget={dropTarget?.id === item.id && draggedId !== item.id}
           onDragStart={(event) => {
             setDraggedId(item.id);
             event.dataTransfer.effectAllowed = "move";
@@ -83,12 +81,16 @@ export default function LeitmotifsPage({
             if (!canEdit) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = "move";
-            setDropTargetId(item.id);
+            const bounds = event.currentTarget.getBoundingClientRect();
+            setDropTarget({ id: item.id, position: event.clientY >= bounds.top + bounds.height / 2 ? "after" : "before" });
           }}
-          onDrop={(event) => dropMotif(event, item.id)}
+          onDrop={(event) => {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            dropMotif(event, item.id, event.clientY >= bounds.top + bounds.height / 2 ? "after" : "before");
+          }}
           onDragEnd={() => {
             setDraggedId(null);
-            setDropTargetId(null);
+            setDropTarget(null);
           }}
         />
       ))}

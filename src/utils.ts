@@ -2,8 +2,10 @@ import { currentUser, initialSoundtracks } from "./data";
 import { BookOpen, Lightbulb, MapPin, UserRound, type LucideIcon } from "lucide-react";
 import type {
   Leitmotif,
+  SoundtrackAlbum,
   Soundtrack,
   StoryType,
+  Track,
   TrackMotif,
   TrackMotifAppearance,
 } from "./types";
@@ -15,6 +17,229 @@ export function getStoryItemIcon(type: StoryType): LucideIcon {
   if (type === "Setting") return MapPin;
   if (type === "Theme") return Lightbulb;
   return BookOpen;
+}
+
+export function listeningLinkName(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    const queryName = url.searchParams.get("title") || url.searchParams.get("name");
+    if (queryName?.trim()) return queryName.trim();
+
+    const fileName = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() || "");
+    if (/\.(mp3|m4a|mp4|ogg|oga|wav|aac|opus|flac)$/i.test(fileName)) {
+      return fileName
+        .replace(/\.(mp3|m4a|mp4|ogg|oga|wav|aac|opus|flac)$/i, "")
+        .replace(/[-_]+/g, " ");
+    }
+
+    const host = url.hostname.toLowerCase();
+    if (
+      host === "soundcloud.com" || host.endsWith(".soundcloud.com") ||
+      host === "mixcloud.com" || host.endsWith(".mixcloud.com")
+    ) {
+      const slug = fileName.replace(/[-_]+/g, " ").trim();
+      if (slug && !/^[a-z0-9]{11,}$/i.test(slug.replace(/\s/g, ""))) return slug;
+    }
+  } catch {
+    // Keep the generic label for invalid or unsupported URLs.
+  }
+  return "Open listening link";
+}
+
+export function getListeningLinkTitle(rawUrl: string): Promise<string | null> {
+  const cached = listeningLinkTitleCache.get(rawUrl);
+  if (cached) return cached;
+  const request = fetchListeningLinkTitle(rawUrl);
+  listeningLinkTitleCache.set(rawUrl, request);
+  return request;
+}
+
+export interface ListeningLinkMetadata {
+  title: string;
+  composers: string[];
+}
+
+const listeningLinkMetadataCache = new Map<string, Promise<ListeningLinkMetadata | null>>();
+
+export function getListeningLinkMetadata(rawUrl: string): Promise<ListeningLinkMetadata | null> {
+  const cached = listeningLinkMetadataCache.get(rawUrl);
+  if (cached) return cached;
+  const request = fetchListeningLinkMetadata(rawUrl);
+  listeningLinkMetadataCache.set(rawUrl, request);
+  return request;
+}
+
+async function fetchListeningLinkMetadata(rawUrl: string): Promise<ListeningLinkMetadata | null> {
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.toLowerCase();
+    if (host.includes("music.apple.com")) {
+      const appleId = url.searchParams.get("i") || url.pathname.match(/\/(?:album|song)\/[^/]+\/(\d+)/)?.[1];
+      if (!appleId) return null;
+      const endpoint = new URL("https://itunes.apple.com/lookup");
+      endpoint.searchParams.set("id", appleId);
+      const response = await fetch(endpoint);
+      if (!response.ok) return null;
+      const data = await response.json() as { results?: Array<{ trackName?: string; collectionName?: string; artistName?: string }> };
+      const item = data.results?.[0];
+      const title = item?.trackName || item?.collectionName || "";
+      const artist = item?.artistName?.trim() || "";
+      return title || artist ? { title, composers: artist ? [artist] : [] } : null;
+    }
+    let endpoint: URL | null = null;
+    if (host === "open.spotify.com" || host === "spotify.link") endpoint = new URL("https://open.spotify.com/oembed");
+    else if (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be") endpoint = new URL("https://www.youtube.com/oembed");
+    else if (host === "soundcloud.com" || host.endsWith(".soundcloud.com")) endpoint = new URL("https://soundcloud.com/oembed");
+    else if (host === "mixcloud.com" || host.endsWith(".mixcloud.com")) endpoint = new URL("https://www.mixcloud.com/oembed/");
+    if (!endpoint) return null;
+    endpoint.searchParams.set("url", url.toString());
+    endpoint.searchParams.set("format", "json");
+    const response = await fetch(endpoint);
+    if (!response.ok) return null;
+    const metadata = await response.json() as { title?: unknown; author_name?: unknown };
+    const title = typeof metadata.title === "string" ? metadata.title.trim() : "";
+    const author = typeof metadata.author_name === "string" ? metadata.author_name.trim() : "";
+    if (!title && !author) return null;
+    return { title, composers: author ? [author] : [] };
+  } catch {
+    return null;
+  }
+}
+
+export function getTrackPlaylistUrl(track: Track, playlistLinks: string[]): string {
+  return track.playlistUrl !== undefined
+    ? track.playlistUrl
+    : playlistLinks.length === 1
+      ? playlistLinks[0]
+      : "";
+}
+
+export function getSoundtrackPlaylistLinks(soundtrack: Soundtrack): string[] {
+  const savedLinks = (soundtrack.playlistLinks || []).filter(Boolean);
+  const legacyLinks = savedLinks.length ? savedLinks : soundtrack.listeningUrl ? [soundtrack.listeningUrl] : [];
+  return Array.from(new Set([
+    ...legacyLinks,
+    ...(soundtrack.albums || []).map((album) => album.playlistUrl || "").filter(Boolean),
+  ]));
+}
+
+export function getSoundtrackAlbums(soundtrack: Soundtrack): SoundtrackAlbum[] {
+  const links = getSoundtrackPlaylistLinks(soundtrack);
+  const linkedAlbums = links.map((playlistUrl, index) => {
+    const savedAlbum = (soundtrack.albums || []).find((album) => album.playlistUrl === playlistUrl);
+    const inferredName = listeningLinkName(playlistUrl);
+    return {
+      id: savedAlbum?.id || playlistUrl,
+      name: savedAlbum?.name || (inferredName === "Open listening link" ? `Album / playlist ${index + 1}` : inferredName),
+      playlistUrl,
+      composers: savedAlbum?.composers || [],
+    };
+  });
+  const emptyAlbums = (soundtrack.albums || []).filter((album) => !album.playlistUrl);
+  const albums = [...linkedAlbums, ...emptyAlbums];
+  const order = new Map<string, number>((soundtrack.albumOrder || []).map((id, index): [string, number] => [id, index]));
+  return albums.sort((first, second) =>
+    (order.get(first.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(second.id) ?? Number.MAX_SAFE_INTEGER),
+  );
+}
+
+export function getTrackAlbumId(track: Track, albums: SoundtrackAlbum[], playlistLinks: string[]): string {
+  if (track.albumId !== undefined && (track.albumId === "" || albums.some((album) => album.id === track.albumId))) {
+    return track.albumId;
+  }
+  const playlistUrl = getTrackPlaylistUrl(track, playlistLinks);
+  return albums.find((album) => album.playlistUrl && album.playlistUrl === playlistUrl)?.id || "";
+}
+
+export function sortTracksByNumber(tracks: Track[]): Track[] {
+  return [...tracks].sort((first, second) => {
+    if (first.trackNumber === null) return second.trackNumber === null ? 0 : 1;
+    if (second.trackNumber === null) return -1;
+    return first.trackNumber - second.trackNumber;
+  });
+}
+
+export function renumberTracksByPlaylist(tracks: Track[], playlistLinks: string[]): Track[] {
+  const groups = new Map<string, Track[]>();
+  for (const track of tracks) {
+    const trackPlaylistUrl = getTrackPlaylistUrl(track, playlistLinks);
+    const playlistUrl = trackPlaylistUrl && !playlistLinks.includes(trackPlaylistUrl)
+      ? ""
+      : trackPlaylistUrl;
+    const group = groups.get(playlistUrl) || [];
+    group.push(track);
+    groups.set(playlistUrl, group);
+  }
+  const orderedKeys = [
+    ...playlistLinks.filter((url, index) => playlistLinks.indexOf(url) === index),
+    ...(groups.has("") ? [""] : []),
+  ];
+  return [...groups.keys()]
+    .sort((first, second) => {
+      const firstIndex = orderedKeys.indexOf(first);
+      const secondIndex = orderedKeys.indexOf(second);
+      return (firstIndex < 0 ? orderedKeys.length : firstIndex) - (secondIndex < 0 ? orderedKeys.length : secondIndex);
+    })
+    .flatMap((playlistUrl) => sortTracksByNumber(groups.get(playlistUrl) || [])
+      .map((track, index) => ({ ...track, playlistUrl, trackNumber: index + 1 })));
+}
+
+export function renumberTracksByAlbum(tracks: Track[], albums: SoundtrackAlbum[], playlistLinks: string[]): Track[] {
+  const groups = new Map<string, Track[]>();
+  for (const track of tracks) {
+    const albumId = getTrackAlbumId(track, albums, playlistLinks);
+    const group = groups.get(albumId) || [];
+    group.push(track);
+    groups.set(albumId, group);
+  }
+  const orderedAlbumIds = [...albums.map((album) => album.id), ...(groups.has("") ? [""] : [])];
+  return [...groups.keys()]
+    .sort((first, second) => {
+      const firstIndex = orderedAlbumIds.indexOf(first);
+      const secondIndex = orderedAlbumIds.indexOf(second);
+      return (firstIndex < 0 ? orderedAlbumIds.length : firstIndex) -
+        (secondIndex < 0 ? orderedAlbumIds.length : secondIndex);
+    })
+    .flatMap((albumId) => sortTracksByNumber(groups.get(albumId) || [])
+      .map((track, index) => {
+        const album = albums.find((item) => item.id === albumId);
+        return {
+          ...track,
+          albumId,
+          playlistUrl: album?.playlistUrl || "",
+          trackNumber: index + 1,
+        };
+      }));
+}
+
+const listeningLinkTitleCache = new Map<string, Promise<string | null>>();
+
+async function fetchListeningLinkTitle(rawUrl: string): Promise<string | null> {
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.toLowerCase();
+    let endpoint: URL | null = null;
+    if (host === "open.spotify.com" || host === "spotify.link") {
+      endpoint = new URL("https://open.spotify.com/oembed");
+    } else if (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be") {
+      endpoint = new URL("https://www.youtube.com/oembed");
+    } else if (host === "soundcloud.com" || host.endsWith(".soundcloud.com")) {
+      endpoint = new URL("https://soundcloud.com/oembed");
+    } else if (host === "mixcloud.com" || host.endsWith(".mixcloud.com")) {
+      endpoint = new URL("https://www.mixcloud.com/oembed/");
+    }
+    if (!endpoint) return null;
+    endpoint.searchParams.set("url", url.toString());
+    endpoint.searchParams.set("format", "json");
+    const response = await fetch(endpoint);
+    if (!response.ok) return null;
+    const metadata = await response.json() as { title?: unknown };
+    return typeof metadata.title === "string" && metadata.title.trim()
+      ? metadata.title.trim()
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function colorLuminance(color: string): number {

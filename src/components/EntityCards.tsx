@@ -398,6 +398,7 @@ export function TrackCard({
   onDragEnd,
   isDragging,
   isDropTarget,
+  dropPosition,
 }: {
   item: Track;
   active: Soundtrack;
@@ -411,6 +412,7 @@ export function TrackCard({
   onDragEnd?: () => void;
   isDragging?: boolean;
   isDropTarget?: boolean;
+  dropPosition?: "before" | "after";
 }) {
   const [playerOpen, setPlayerOpen] = useState(false);
   const descriptionPreview = firstDescriptionLine(item.description);
@@ -423,7 +425,7 @@ export function TrackCard({
 
   return (
     <article
-      className={`track-row${isDragging ? " is-dragging" : ""}${isDropTarget ? " is-drop-target" : ""}${playerOpen ? " has-track-player" : ""}`}
+      className={`track-row${isDragging ? " is-dragging" : ""}${isDropTarget ? " is-drop-target" : ""}${dropPosition ? ` is-insertion-${dropPosition}` : ""}${playerOpen ? " has-track-player" : ""}`}
       onClick={onOpen}
       draggable={canEdit && !playerOpen}
       onDragStart={onDragStart}
@@ -436,6 +438,7 @@ export function TrackCard({
       </div>
       <button
         className={`track-play${playerOpen ? " is-open" : ""}`}
+        style={{ "--track-play-color": item.nameColor || active.nameColor || "#292929" } as CSSProperties}
         type="button"
         disabled={!listeningUrl}
         aria-label={playerOpen ? `Close audio player for ${item.name}` : `Play ${item.name}`}
@@ -467,24 +470,24 @@ export function TrackCard({
         {descriptionPreview}
       </div>
       <div className="track-features">
-        <small>FEATURES</small>
-        <div className="track-feature-content">
-          <span className="track-feature-names">
-            {features.length
-              ? features.map((motif, index) => (
-                  <Fragment key={motif.id}>
-                    <span style={{ color: motif.nameColor }}>{motif.name}</span>
-                    {index < features.length - 1 ? ", " : ""}
-                  </Fragment>
-                ))
-              : "No leitmotifs"}
-          </span>
-          {item.musicalKey && (
-            <span className="track-key-signature">
-              <Music2 size={12} /> {item.musicalKey}
+        <small>leitmotifs</small>
+        {features.length > 0 && (
+          <div className="track-feature-content">
+            <span className="track-feature-names">
+              {features.map((motif, index) => (
+                <Fragment key={motif.id}>
+                  <span style={{ color: motif.nameColor }}>{motif.name}</span>
+                  {index < features.length - 1 ? ", " : ""}
+                </Fragment>
+              ))}
             </span>
-          )}
-        </div>
+            {item.musicalKey && (
+              <span className="track-key-signature">
+                <Music2 size={12} /> {item.musicalKey}
+              </span>
+            )}
+          </div>
+        )}
       </div>
       {canEdit && (
         <div className="track-row-actions">

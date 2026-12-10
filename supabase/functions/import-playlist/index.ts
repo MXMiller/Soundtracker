@@ -13,7 +13,7 @@ const corsHeaders = {
   "Content-Type": "application/json",
 };
 
-type ImportedTrack = { name: string; composers: string[]; listeningUrl: string };
+type ImportedTrack = { name: string; composers: string[]; listeningUrl: string; trackNumber: number };
 
 function respond(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
@@ -66,13 +66,14 @@ async function importSpotify(url: URL): Promise<ImportedTrack[]> {
     const data = await response.json();
     if (!response.ok) throw new Error("Spotify could not read that album or playlist. Check that it is public and available.");
     const items = Array.isArray(data.items) ? data.items : [];
-    for (const entry of items) {
+    for (const [itemIndex, entry] of items.entries()) {
       const track = target.kind === "playlist" ? (entry.item || entry.track) : entry;
       if (!track?.name || track.is_local || (track.type && track.type !== "track")) continue;
       tracks.push({
         name: track.name,
         composers: Array.isArray(track.artists) ? track.artists.map((artist: { name: string }) => artist.name).filter(Boolean) : [],
         listeningUrl: track.external_urls?.spotify || `https://open.spotify.com/track/${track.id}`,
+        trackNumber: (Number(data.offset) || 0) + itemIndex + 1,
       });
     }
     next = typeof data.next === "string" ? data.next : "";
@@ -105,6 +106,7 @@ async function importYouTube(url: URL): Promise<ImportedTrack[]> {
         name: snippet.title,
         composers: snippet.videoOwnerChannelTitle ? [snippet.videoOwnerChannelTitle] : [],
         listeningUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+        trackNumber: Number.isInteger(snippet.position) ? snippet.position + 1 : tracks.length + 1,
       });
     }
     pageToken = typeof data.nextPageToken === "string" ? data.nextPageToken : "";
@@ -123,10 +125,11 @@ async function importAppleAlbum(url: URL): Promise<ImportedTrack[]> {
   if (!response.ok || !Array.isArray(data.results)) throw new Error("Apple Music could not read that album.");
   return data.results
     .filter((item: { wrapperType?: string; trackName?: string }) => item.wrapperType === "track" && item.trackName)
-    .map((item: { trackName: string; artistName?: string; trackViewUrl?: string }) => ({
+    .map((item: { trackName: string; artistName?: string; trackViewUrl?: string; trackNumber?: number }, index: number) => ({
       name: item.trackName,
       composers: item.artistName ? [item.artistName] : [],
       listeningUrl: item.trackViewUrl || url.toString(),
+      trackNumber: Number(item.trackNumber) || index + 1,
     }));
 }
 

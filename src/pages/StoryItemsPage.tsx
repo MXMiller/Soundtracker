@@ -23,22 +23,20 @@ export default function StoryItemsPage({
   onReorder,
 }: StoryItemsPageProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; position: "before" | "after" } | null>(null);
 
-  function dropItem(event: React.DragEvent<HTMLElement>, targetId: string) {
+  function dropItem(event: React.DragEvent<HTMLElement>, targetId: string, position: "before" | "after") {
     event.preventDefault();
     event.stopPropagation();
     const sourceId = event.dataTransfer.getData("text/plain") || draggedId;
     if (!sourceId || sourceId === targetId) return;
-    const orderedIds = soundtrack.storyItems.map((item) => item.id);
-    const sourceIndex = orderedIds.indexOf(sourceId);
+    const orderedIds = soundtrack.storyItems.map((item) => item.id).filter((id) => id !== sourceId);
     const targetIndex = orderedIds.indexOf(targetId);
-    if (sourceIndex < 0 || targetIndex < 0) return;
-    orderedIds.splice(sourceIndex, 1);
-    orderedIds.splice(targetIndex, 0, sourceId);
+    if (!soundtrack.storyItems.some((item) => item.id === sourceId) || targetIndex < 0) return;
+    orderedIds.splice(targetIndex + (position === "after" ? 1 : 0), 0, sourceId);
     onReorder(orderedIds);
     setDraggedId(null);
-    setDropTargetId(null);
+    setDropTarget(null);
   }
   if (soundtrack.storyItems.length === 0) {
     return <EmptyItemsPage type="story item" canEdit={canEdit} onAdd={onAdd} />;
@@ -57,7 +55,7 @@ export default function StoryItemsPage({
           onDelete={() => onDelete(item.id)}
           canReorder={canEdit}
           isDragging={draggedId === item.id}
-          isDropTarget={dropTargetId === item.id && draggedId !== item.id}
+          isDropTarget={dropTarget?.id === item.id && draggedId !== item.id}
           onDragStart={(event) => {
             setDraggedId(item.id);
             event.dataTransfer.effectAllowed = "move";
@@ -67,12 +65,13 @@ export default function StoryItemsPage({
             if (!canEdit) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = "move";
-            setDropTargetId(item.id);
+            const bounds = event.currentTarget.getBoundingClientRect();
+            setDropTarget({ id: item.id, position: event.clientY >= bounds.top + bounds.height / 2 ? "after" : "before" });
           }}
-          onDrop={(event) => dropItem(event, item.id)}
+          onDrop={(event) => dropItem(event, item.id, event.clientY >= event.currentTarget.getBoundingClientRect().top + event.currentTarget.getBoundingClientRect().height / 2 ? "after" : "before")}
           onDragEnd={() => {
             setDraggedId(null);
-            setDropTargetId(null);
+            setDropTarget(null);
           }}
         />
       ))}

@@ -8,9 +8,9 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import MidiVisualizer from "../components/MidiVisualizer";
-import TrackPlayer from "../components/TrackPlayer";
+import TrackPlayer, { supportsTrackTimestampSeeking } from "../components/TrackPlayer";
 import type {
   Soundtrack,
   SoundtrackEntity,
@@ -40,52 +40,29 @@ function timestampSeconds(timestamp: string): number | null {
   return null;
 }
 
-function getTimestampLink(mediaUrl: string, seconds: number): string | null {
-  try {
-    const url = new URL(mediaUrl);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const host = url.hostname.toLowerCase();
+function renderTrackTimestampText(
+  text: string,
+  onSeek?: (seconds: number) => void,
+): ReactNode {
+  const timestampLink = (timestamp: string, seconds: number, key?: string) => onSeek ? (
+    <a
+      className="track-appearance-time-link"
+      href="#track-player"
+      key={key}
+      title={`Seek built-in player to ${timestamp}`}
+      onClick={(event) => {
+        event.preventDefault();
+        onSeek(seconds);
+      }}
+    >
+      {timestamp}
+    </a>
+  ) : timestamp;
 
-    if (host === "youtu.be" || host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")) {
-      const isEmbedUrl = host.includes("youtube-nocookie.com") || url.pathname.split("/").includes("embed");
-      url.searchParams.delete("t");
-      url.searchParams.set(isEmbedUrl ? "start" : "t", String(seconds));
-    } else if (host === "soundcloud.com" || host.endsWith(".soundcloud.com")) {
-      if (host === "w.soundcloud.com" && url.searchParams.has("url")) {
-        const soundUrl = new URL(url.searchParams.get("url") || "");
-        soundUrl.hash = `t=${seconds}s`;
-        return soundUrl.toString();
-      }
-      url.hash = `t=${seconds}s`;
-    } else if (/\.(mp3|m4a|mp4|ogg|oga|wav|aac|opus|flac)$/i.test(url.pathname)) {
-      url.hash = `t=${seconds}`;
-    } else {
-      // Spotify supports timestamp links for episodes; other providers may ignore
-      // this parameter but still open the linked track.
-      url.searchParams.set("t", String(seconds));
-    }
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
-
-function renderTrackTimestampText(text: string, mediaUrl: string): ReactNode {
   const exactTimestamp = text.trim();
   const exactSeconds = timestampSeconds(exactTimestamp);
   if (exactSeconds !== null) {
-    const link = getTimestampLink(mediaUrl, exactSeconds);
-    return link ? (
-      <a
-        className="track-appearance-time-link"
-        href={link}
-        target="_blank"
-        rel="noreferrer"
-        title={`Open track at ${exactTimestamp}`}
-      >
-        {text}
-      </a>
-    ) : text;
+    return timestampLink(text, exactSeconds);
   }
 
   const timestampPattern = /\b(?:\d+:)?\d{1,3}:\d{2}\b/g;
@@ -96,19 +73,7 @@ function renderTrackTimestampText(text: string, mediaUrl: string): ReactNode {
     const seconds = timestampSeconds(match[0]);
     if (seconds === null) continue;
     if (match.index > lastIndex) segments.push(text.slice(lastIndex, match.index));
-    const link = getTimestampLink(mediaUrl, seconds);
-    segments.push(link ? (
-      <a
-        className="track-appearance-time-link"
-        href={link}
-        key={`${match.index}-${match[0]}`}
-        target="_blank"
-        rel="noreferrer"
-        title={`Open track at ${match[0]}`}
-      >
-        {match[0]}
-      </a>
-    ) : match[0]);
+    segments.push(timestampLink(match[0], seconds, `${match.index}-${match[0]}`));
     lastIndex = match.index + match[0].length;
   }
   if (!segments.length) return text;
@@ -141,6 +106,11 @@ export function EntityDetailContent({
   onNavigate: (entity: Entity) => void;
   onEditTrackMotif?: (motifId: string) => void;
 }) {
+  const [trackSeekRequest, setTrackSeekRequest] = useState<{ seconds: number; id: number }>();
+  const seekTrackPlayer = (seconds: number) => {
+    setTrackSeekRequest((previous) => ({ seconds, id: (previous?.id || 0) + 1 }));
+    document.getElementById("track-player")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   const isStory = section === "story",
     isMotif = section === "motifs";
   const StoryIcon = isStory ? getStoryItemIcon((entity as StoryItem).type) : BookOpen;
@@ -196,6 +166,7 @@ export function EntityDetailContent({
   const trackListeningUrl = !isStory && !isMotif
     ? (entity as Track).listeningUrl?.trim() || ""
     : "";
+  const canSeekTrack = trackListeningUrl && supportsTrackTimestampSeeking(trackListeningUrl);
   const entityAccent = isStory || isMotif
     ? entity.nameColor || "#292929"
     : active.nameColor || "#292929";
@@ -423,7 +394,7 @@ export function EntityDetailContent({
                                 >
                                   {appearance.appearanceInTrack && renderTrackTimestampText(
                                     appearance.appearanceInTrack,
-                                    (entity as Track).listeningUrl,
+                                    canSeekTrack ? seekTrackPlayer : undefined,
                                   )}
                                   {appearance.appearanceInTrack && appearance.appearanceInStory && " · "}
                                   {appearance.appearanceInStory}
@@ -454,7 +425,7 @@ export function EntityDetailContent({
           </div>
         )}
         {trackListeningUrl && (
-          <TrackPlayer url={trackListeningUrl} />
+          <TrackPlayer id="track-player" url={trackListeningUrl} seekRequest={trackSeekRequest} showElapsedTime />
         )}
         {midiUrl && (
           <MidiVisualizer

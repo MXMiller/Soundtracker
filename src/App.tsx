@@ -40,10 +40,18 @@ import AppPageRouter from "./pages/AppPageRouter";
 import { getMidiInitialTempoBpm } from "./components/MidiVisualizer";
 import {
   getTrackMotifAppearances,
+  getListeningLinkMetadata,
+  getListeningLinkTitle,
+  getSoundtrackAlbums,
+  getSoundtrackPlaylistLinks,
+  getTrackAlbumId,
+  getTrackPlaylistUrl,
   normalizeStoryItemTypes,
   parseMarkdown,
   contrastingInk,
   profileInitials,
+  renumberTracksByAlbum,
+  sortTracksByNumber,
 } from "./utils";
 import AuthPage, { type AuthCredentials } from "./components/AuthPage";
 import ComposerPicker from "./components/ComposerPicker";
@@ -69,7 +77,8 @@ const LEITMOTIF_DEFAULT_DESCRIPTION = "A musical idea that represents a person, 
 const TRACK_DEFAULT_DESCRIPTION = "A score, song, or musical number in a soundtrack.";
 type PendingDeletion =
   | { type: "entity"; section: Section; id: string }
-  | { type: "soundtrack"; item: Soundtrack };
+  | { type: "soundtrack"; item: Soundtrack }
+  | { type: "album"; soundtrackId: string; id: string; name: string };
 type BreadcrumbItem = {
   label: string;
   nameColor?: string;
@@ -222,7 +231,7 @@ function App() {
   const [profileQuery, setProfileQuery] = useState("");
   const [page, setPage] = useState<Page>("library");
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [section, setSection] = useState<Section>("story");
+  const [section, setSection] = useState<Section>("tracks");
   const [searches, setSearches] = useState<Record<Page, string>>(() => {
     try {
       const saved = localStorage.getItem("soundtracker-page-searches");
@@ -732,15 +741,135 @@ function App() {
     });
     showToast(cleanLabel ? "Association label saved" : "Association label reset");
   }
-  function reorderTracks(orderedTrackIds: string[]) {
+  function reorderTracks(orderedTrackIds: string[], albumId: string, draggedTrackId: string) {
     patchActive((item) => {
       const tracksById = new Map(item.tracks.map((track) => [track.id, track]));
+      const albums = getSoundtrackAlbums(item);
+      const playlistLinks = getSoundtrackPlaylistLinks(item);
+      const destinationAlbum = albums.find((album) => album.id === albumId);
+      const getAlbumId = (track: Track) => getTrackAlbumId(track, albums, playlistLinks);
+      const draggedTrack = tracksById.get(draggedTrackId);
+      const movedTrack = draggedTrack && getAlbumId(draggedTrack) !== albumId
+        ? draggedTrack
+        : undefined;
       const reordered = orderedTrackIds
         .map((id) => tracksById.get(id))
         .filter((track): track is Track => Boolean(track))
-        .map((track, index) => ({ ...track, trackNumber: index + 1 }));
-      return { ...item, tracks: reordered };
+        .map((track, index) => ({
+          ...track,
+          albumId,
+          playlistUrl: destinationAlbum?.playlistUrl || "",
+          trackNumber: index + 1,
+        }));
+      const updates = new Map(reordered.map((track) => [track.id, track]));
+      if (movedTrack) {
+        const sourceAlbumId = getAlbumId(movedTrack);
+        const sourceAlbum = albums.find((album) => album.id === sourceAlbumId);
+        sortTracksByNumber(item.tracks.filter((track) =>
+          track.id !== movedTrack.id && getAlbumId(track) === sourceAlbumId,
+        )).forEach((track, index) => updates.set(track.id, {
+          ...track,
+          albumId: sourceAlbumId,
+          playlistUrl: sourceAlbum?.playlistUrl || "",
+          trackNumber: index + 1,
+        }));
+      }
+      return { ...item, tracks: item.tracks.map((track) => updates.get(track.id) || track) };
     });
+  }
+  function reorderSoundtrackAlbums(orderedAlbumIds: string[]) {
+    patchActive((item) => ({ ...item, albumOrder: orderedAlbumIds }));
+  }
+  function editSoundtrackAlbum(id: string, name: string, playlistUrl: string, requestedOrder: number, composers: string[]): boolean {
+    const cleanName = name.trim();
+    const cleanUrl = playlistUrl.trim();
+    if (!active || !cleanName) return false;
+    const albums = getSoundtrackAlbums(active);
+    if (cleanUrl && albums.some((album) => album.id !== id && album.playlistUrl === cleanUrl)) {
+      showToast("That album or playlist is already in this soundtrack");
+      return false;
+    }
+    patchActive((item) => {
+      const previousAlbums = getSoundtrackAlbums(item);
+      const previous = previousAlbums.find((album) => album.id === id);
+      if (!previous) return item;
+      const previousLinks = getSoundtrackPlaylistLinks(item);
+      const nextLinks = previousLinks.filter((link) => link !== previous.playlistUrl);
+      if (cleanUrl && !nextLinks.includes(cleanUrl)) nextLinks.push(cleanUrl);
+      const albumsWithEdit = [
+        ...(item.albums || []).filter((album) => album.id !== id),
+        { id, name: cleanName, composers, ...(cleanUrl ? { playlistUrl: cleanUrl } : {}) },
+      ];
+      const nextSoundtrack = {
+        ...item,
+        albums: albumsWithEdit,
+        playlistLinks: nextLinks,
+        listeningUrl: nextLinks[0] || "",
+      };
+      const nextAlbums = getSoundtrackAlbums(nextSoundtrack);
+      const tracks = item.tracks.map((track) => getTrackAlbumId(track, previousAlbums, previousLinks) === id
+        ? { ...track, albumId: id, playlistUrl: cleanUrl }
+        : track);
+      const orderedAlbumIds = previousAlbums.map((album) => album.id).filter((albumId) => albumId !== id);
+      const insertionIndex = Math.max(0, Math.min(orderedAlbumIds.length, Math.floor(requestedOrder) - 1));
+      orderedAlbumIds.splice(insertionIndex, 0, id);
+      return {
+        ...nextSoundtrack,
+        tracks: renumberTracksByAlbum(tracks, nextAlbums, nextLinks),
+        albumOrder: orderedAlbumIds,
+      };
+    });
+    showToast("Album updated");
+    return true;
+  }
+  function deleteSoundtrackAlbum(id: string) {
+    const album = active ? getSoundtrackAlbums(active).find((item) => item.id === id) : null;
+    if (!active || !album) return;
+    setPendingDeletion({ type: "album", soundtrackId: active.id, id, name: album.name });
+  }
+  function confirmDeleteSoundtrackAlbum(soundtrackId: string, id: string) {
+    if (!active || active.id !== soundtrackId) return;
+    patchActive((item) => {
+      const albums = getSoundtrackAlbums(item);
+      const target = albums.find((album) => album.id === id);
+      if (!target) return item;
+      const playlistLinks = getSoundtrackPlaylistLinks(item);
+      const removedTrackIds = new Set(item.tracks
+        .filter((track) => getTrackAlbumId(track, albums, playlistLinks) === id)
+        .map((track) => track.id));
+      const remainingTracks = item.tracks.filter((track) => !removedTrackIds.has(track.id));
+      const remainingPlaylistLinks = playlistLinks.filter((url) => url !== target.playlistUrl);
+      const referencesDeletedTrack = (key: string) => {
+        const parts = key.split(":");
+        return parts.some((part, index) => part === "track" && removedTrackIds.has(parts[index + 1] || ""));
+      };
+      const nextSoundtrack = {
+        ...item,
+        albums: (item.albums || []).filter((album) => album.id !== id),
+        playlistLinks: remainingPlaylistLinks,
+        listeningUrl: remainingPlaylistLinks[0] || "",
+        albumOrder: (item.albumOrder || albums.map((album) => album.id)).filter((albumId) => albumId !== id),
+        storyItems: item.storyItems.map((storyItem) => ({
+          ...storyItem,
+          trackIds: storyItem.trackIds.filter((trackId) => !removedTrackIds.has(trackId)),
+        })),
+        boardPositions: Object.fromEntries(Object.entries(item.boardPositions || {}).filter(([key]) => !referencesDeletedTrack(key))),
+        boardEdgeLabels: Object.fromEntries(Object.entries(item.boardEdgeLabels || {}).filter(([key]) => !referencesDeletedTrack(key))),
+      };
+      const nextAlbums = getSoundtrackAlbums(nextSoundtrack);
+      return {
+        ...nextSoundtrack,
+        tracks: renumberTracksByAlbum(
+          remainingTracks.map((track) => ({
+            ...track,
+            relatedTrackIds: (track.relatedTrackIds || []).filter((relatedId) => !removedTrackIds.has(relatedId)),
+          })),
+          nextAlbums,
+          remainingPlaylistLinks,
+        ),
+      };
+    });
+    showToast("Album and its tracks deleted");
   }
   function reorderLibrarySoundtracks(orderedSoundtrackIds: string[]) {
     const orderById = new Map(orderedSoundtrackIds.map((id, index) => [id, index + 1]));
@@ -748,6 +877,29 @@ function App() {
       const userLibraryOrder = orderById.get(item.id);
       return userLibraryOrder === undefined ? item : { ...item, userLibraryOrder };
     }));
+  }
+  function addSoundtrackAlbum(name: string, playlistUrl: string, requestedOrder: number, composers: string[]): boolean {
+    const cleanName = name.trim();
+    if (!active || !cleanName) return false;
+    const cleanUrl = playlistUrl.trim();
+    if (cleanUrl && getSoundtrackAlbums(active).some((album) => album.playlistUrl === cleanUrl)) {
+      showToast("That album or playlist is already in this soundtrack");
+      return false;
+    }
+    const id = uid();
+    patchActive((item) => ({
+      ...item,
+      albums: [...(item.albums || []), { id, name: cleanName, composers, ...(cleanUrl ? { playlistUrl: cleanUrl } : {}) }],
+      albumOrder: (() => {
+        const order = getSoundtrackAlbums(item).map((album) => album.id);
+        const insertionIndex = Math.max(0, Math.min(order.length, Math.floor(requestedOrder) - 1));
+        order.splice(insertionIndex, 0, id);
+        return order;
+      })(),
+      ...(cleanUrl ? { playlistLinks: [...new Set([...getSoundtrackPlaylistLinks(item), cleanUrl])] } : {}),
+    }));
+    showToast("Album created");
+    return true;
   }
   function reorderItems(kind: "story" | "motifs", orderedIds: string[]) {
     patchActive((item) => {
@@ -804,6 +956,33 @@ function App() {
             ? {
                 ...item,
                 ...values,
+                tracks: renumberTracksByAlbum(
+                  (values.tracks || item.tracks).map((track) => {
+                    const previousLinks = (item.playlistLinks || []).filter(Boolean);
+                    const oldLinks = previousLinks.length
+                      ? previousLinks
+                      : item.listeningUrl
+                        ? [item.listeningUrl]
+                        : [];
+                    const nextLinks = (values.playlistLinks || []).filter(Boolean);
+                    const playlistUrl = track.playlistUrl !== undefined
+                      ? track.playlistUrl
+                      : oldLinks.length === 1
+                        ? oldLinks[0]
+                        : "";
+                    const oldIndex = oldLinks.indexOf(playlistUrl);
+                    if (nextLinks.includes(playlistUrl)) return { ...track, playlistUrl, albumId: playlistUrl };
+                    if (oldIndex >= 0 && oldLinks.length === nextLinks.length) {
+                      const nextUrl = nextLinks[oldIndex] || "";
+                      return { ...track, playlistUrl: nextUrl, albumId: nextUrl };
+                    }
+                    return oldIndex >= 0
+                      ? { ...track, playlistUrl: "", albumId: "" }
+                      : { ...track, playlistUrl, albumId: track.albumId };
+                  }),
+                  getSoundtrackAlbums({ ...item, ...values } as Soundtrack),
+                  (values.playlistLinks || []).filter(Boolean),
+                ),
                 ...(offlineMode ? { visibility: "private" as const, collaborators: {} } : {}),
                 updatedAt: new Date().toISOString(),
               }
@@ -838,7 +1017,7 @@ function App() {
       setProfileViewId(null);
       setProfileReturnId(null);
       setActiveId(item.id);
-      setSection("story");
+      setSection("tracks");
       setPage("library");
       showToast("Your soundtrack is ready to edit");
     }
@@ -866,21 +1045,44 @@ function App() {
     let savedEntity = entity;
     let reorderedTracks: Track[] | null = null;
     if (kind === "track") {
-      const currentTracks = [...target.tracks].sort((first, second) => {
-        if (first.trackNumber === null) return second.trackNumber === null ? 0 : 1;
-        if (second.trackNumber === null) return -1;
-        return first.trackNumber - second.trackNumber;
-      });
-      const currentIndex = currentTracks.findIndex((track) => track.id === id);
-      const remaining = currentTracks.filter((track) => track.id !== id);
+      const playlistLinks = getSoundtrackPlaylistLinks(target);
+      const albums = getSoundtrackAlbums(target);
+      const previousTrack = target.tracks.find((track) => track.id === id);
+      const previousAlbumId = previousTrack ? getTrackAlbumId(previousTrack, albums, playlistLinks) : "";
+      const albumId = String("albumId" in entity ? entity.albumId || "" : "");
+      const destinationAlbum = albums.find((album) => album.id === albumId);
+      const playlistUrl = destinationAlbum?.playlistUrl || "";
+      const remaining = target.tracks.filter((track) => track.id !== id);
+      const previousGroup = sortTracksByNumber(remaining.filter((track) => getTrackAlbumId(track, albums, playlistLinks) === previousAlbumId));
+      const destinationGroup = sortTracksByNumber(remaining.filter((track) => getTrackAlbumId(track, albums, playlistLinks) === albumId));
+      const currentIndex = previousAlbumId === albumId
+        ? sortTracksByNumber(target.tracks.filter((track) => getTrackAlbumId(track, albums, playlistLinks) === albumId)).findIndex((track) => track.id === id)
+        : -1;
       const requestedNumber = Number(value.trackNumber);
       const numberToInsert = Number.isFinite(requestedNumber) && requestedNumber > 0
         ? Math.floor(requestedNumber)
-        : currentIndex >= 0 ? currentIndex + 1 : remaining.length + 1;
-      const insertionIndex = Math.max(0, Math.min(remaining.length, numberToInsert - 1));
-      remaining.splice(insertionIndex, 0, { ...(entity as Track), trackNumber: insertionIndex + 1 });
-      reorderedTracks = remaining.map((track, index) => ({ ...track, trackNumber: index + 1 }));
-      savedEntity = reorderedTracks.find((track) => track.id === id) as Track;
+        : currentIndex >= 0 ? currentIndex + 1 : destinationGroup.length + 1;
+      const insertionIndex = Math.max(0, Math.min(destinationGroup.length, numberToInsert - 1));
+      destinationGroup.splice(insertionIndex, 0, { ...(entity as Track), albumId, playlistUrl });
+      const updatedTracksById = new Map<string, Track>();
+      if (previousAlbumId !== albumId) {
+        previousGroup.forEach((track, index) => updatedTracksById.set(track.id, {
+          ...track,
+          albumId: previousAlbumId,
+          playlistUrl: albums.find((album) => album.id === previousAlbumId)?.playlistUrl || "",
+          trackNumber: index + 1,
+        }));
+      }
+      destinationGroup.forEach((track, index) => updatedTracksById.set(track.id, {
+        ...track,
+        playlistUrl,
+        trackNumber: index + 1,
+      }));
+      savedEntity = updatedTracksById.get(id) as Track;
+      reorderedTracks = target.tracks.map((track) => track.id === id
+        ? savedEntity as Track
+        : updatedTracksById.get(track.id) || track);
+      if (!previousTrack) reorderedTracks.push(savedEntity as Track);
     }
     setSoundtracks((all) => all.map((item) => {
       if (item.id !== target.id) return item;
@@ -1024,14 +1226,12 @@ function App() {
         [collection]: item[collection].filter((row) => row.id !== id),
       } as Soundtrack;
       if (kind === "tracks") {
-        next.tracks = [...next.tracks].sort((first, second) => {
-          if (first.trackNumber === null) return second.trackNumber === null ? 0 : 1;
-          if (second.trackNumber === null) return -1;
-          return first.trackNumber - second.trackNumber;
-        }).map((track, index) => ({
-          ...track,
-          trackNumber: index + 1,
-        }));
+        const playlistLinks = getSoundtrackPlaylistLinks(next);
+        next.tracks = renumberTracksByAlbum(
+          next.tracks,
+          getSoundtrackAlbums(next),
+          playlistLinks,
+        );
       }
       if (kind === "story") {
         next.leitmotifs = next.leitmotifs.map((m) => ({
@@ -1098,6 +1298,7 @@ function App() {
     const deletion = pendingDeletion;
     setPendingDeletion(null);
     if (deletion.type === "soundtrack") confirmDeleteSoundtrack(deletion.item);
+    else if (deletion.type === "album") confirmDeleteSoundtrackAlbum(deletion.soundtrackId, deletion.id);
     else confirmDeleteEntity(deletion.section, deletion.id);
   }
   async function toggleFavorite(item: Soundtrack) {
@@ -1139,7 +1340,7 @@ function App() {
         setDetail(null);
         setDetailHistory([]);
         setPage("library");
-        setSection("story");
+        setSection("tracks");
         showToast("Imported as a new private soundtrack");
       } catch (error) {
         showToast(
@@ -1302,14 +1503,14 @@ function App() {
   function navigateBreadcrumb(item: BreadcrumbItem) {
     if (item.target === "workspace") {
       openWorkspacePage("library");
-      setSection("story");
+      setSection("tracks");
       return;
     }
     if (item.target === "soundtrack") {
       setDetail(null);
       setDetailHistory([]);
       setDetailReturnSection(null);
-      setSection("story");
+      setSection("tracks");
       return;
     }
     if (item.target === "section" && item.section) {
@@ -1407,7 +1608,9 @@ function App() {
     : null;
   const pendingDeletionName = pendingDeletion?.type === "soundtrack"
     ? pendingDeletion.item.name
-    : pendingEntity?.name || "this item";
+    : pendingDeletion?.type === "album"
+      ? pendingDeletion.name
+      : pendingEntity?.name || "this item";
 
   if (!authReady) return <div className="auth-screen"><div className="auth-card">Connecting to Soundtracker…</div></div>;
   if (signupConfirmation && !offlineMode) return <SignupConfirmationPage
@@ -1610,7 +1813,7 @@ function App() {
               setProfileViewId(null);
               setActiveId(item.id);
               setPage(profileViewId === currentUser.id ? "library" : "explore");
-              setSection("story");
+              setSection("tracks");
               setDetail(null);
             }}
             onFavorite={toggleFavorite}
@@ -1644,7 +1847,7 @@ function App() {
             setProfileViewId(null);
             setDetailReturnSection(null);
             setActiveId(item.id);
-            setSection("story");
+            setSection("tracks");
             setDetail(null);
             setDetailHistory([]);
           }}
@@ -1692,6 +1895,10 @@ function App() {
                   : "track",
             )
           }
+          onAddAlbum={addSoundtrackAlbum}
+          onEditAlbum={editSoundtrackAlbum}
+          onDeleteAlbum={deleteSoundtrackAlbum}
+          onReorderAlbums={reorderSoundtrackAlbums}
         />}
       </main>
       <input
@@ -1751,8 +1958,8 @@ function App() {
           >
             <div className="modal-head">
               <div>
-                <div className="eyebrow muted-eyebrow">DELETE {pendingDeletion.type === "soundtrack" ? "SOUNDTRACK" : "ITEM"}</div>
-                <h2 id="delete-confirmation-title">Delete {pendingDeletion.type === "soundtrack" ? "soundtrack" : "item"}?</h2>
+                <div className="eyebrow muted-eyebrow">DELETE {pendingDeletion.type === "soundtrack" ? "SOUNDTRACK" : pendingDeletion.type === "album" ? "ALBUM" : "ITEM"}</div>
+                <h2 id="delete-confirmation-title">Delete {pendingDeletion.type === "soundtrack" ? "soundtrack" : pendingDeletion.type === "album" ? "album" : "item"}?</h2>
               </div>
               <button className="icon-button" type="button" onClick={() => setPendingDeletion(null)} aria-label="Close">
                 <X size={20} />
@@ -1762,7 +1969,9 @@ function App() {
               <p className="modal-intro delete-confirmation-copy">
                 {pendingDeletion.type === "soundtrack"
                   ? `“${pendingDeletionName}” and all of its pages will be deleted. This cannot be undone.`
-                  : `“${pendingDeletionName}” will be permanently deleted and its associations removed. This cannot be undone.`}
+                  : pendingDeletion.type === "album"
+                    ? `“${pendingDeletionName}” and all tracks in it will be permanently deleted. This cannot be undone.`
+                    : `“${pendingDeletionName}” will be permanently deleted and its associations removed. This cannot be undone.`}
               </p>
               <div className="modal-footer">
                 <button className="button button-outline" type="button" onClick={() => setPendingDeletion(null)}>
@@ -2045,7 +2254,48 @@ function ModalView({
       });
     return () => controller.abort();
   }, [modal, editing]);
-  const nextTrackNumber = (active?.tracks.length || 0) + 1;
+  const trackPlaylistLinks = active ? getSoundtrackPlaylistLinks(active) : [];
+  const trackAlbums = active ? getSoundtrackAlbums(active) : [];
+  const trackPlaylistLinksKey = trackPlaylistLinks.join("\n");
+  const [trackPlaylistTitles, setTrackPlaylistTitles] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all(trackPlaylistLinks.map(async (url) => [url, await getListeningLinkTitle(url) || ""] as const))
+      .then((entries) => {
+        if (!cancelled) setTrackPlaylistTitles(Object.fromEntries(entries.filter(([, title]) => title)));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [trackPlaylistLinksKey]);
+  const nextTrackNumberForAlbum = (albumId: string) => {
+    const tracks = (active?.tracks || []).filter((track) => getTrackAlbumId(track, trackAlbums, trackPlaylistLinks) === albumId);
+    return tracks.reduce((highest, track) => Math.max(highest, track.trackNumber || 0), 0) + 1;
+  };
+  const albumTitle = (albumId: string) => {
+    const album = trackAlbums.find((item) => item.id === albumId);
+    return album?.playlistUrl ? trackPlaylistTitles[album.playlistUrl] || album.name : album?.name || "Unassigned";
+  };
+  const trackPickerName = (track: Track) => {
+    const albumId = getTrackAlbumId(track, trackAlbums, trackPlaylistLinks);
+    const playlistName = `${albumTitle(albumId)} · `;
+    return `${playlistName}${track.trackNumber ? `${track.trackNumber}. ` : ""}${track.name}`;
+  };
+  const compareTrackOrder = (first: Track, second: Track) => {
+    const firstIndex = trackAlbums.findIndex((album) => album.id === getTrackAlbumId(first, trackAlbums, trackPlaylistLinks));
+    const secondIndex = trackAlbums.findIndex((album) => album.id === getTrackAlbumId(second, trackAlbums, trackPlaylistLinks));
+    const albumOrder = (firstIndex < 0 ? trackAlbums.length : firstIndex) -
+      (secondIndex < 0 ? trackAlbums.length : secondIndex);
+    if (albumOrder) return albumOrder;
+    if (first.trackNumber === null) return second.trackNumber === null ? 0 : 1;
+    if (second.trackNumber === null) return -1;
+    return first.trackNumber - second.trackNumber;
+  };
+  const initialTrackAlbumId = editing && "motifAppearances" in editing
+    ? getTrackAlbumId(editing, trackAlbums, trackPlaylistLinks)
+    : trackAlbums.length === 1 ? trackAlbums[0].id : "";
+  const [trackAlbumId, setTrackAlbumId] = useState(initialTrackAlbumId);
+  const nextTrackNumber = nextTrackNumberForAlbum(initialTrackAlbumId);
   const [trackNumber, setTrackNumber] = useState(
     editing && "trackNumber" in editing
       ? String(editing.trackNumber ?? "")
@@ -2059,13 +2309,31 @@ function ModalView({
   const [trackComposers, setTrackComposers] = useState(
     editing && "composers" in editing && !("ownerId" in editing)
       ? editing.composers.join(", ")
-      : active?.composers.join(", ") || "",
+      : (trackAlbums.find((album) => album.id === initialTrackAlbumId)?.composers || active?.composers || []).join(", "),
   );
   const [trackLink, setTrackLink] = useState(
     editing && "listeningUrl" in editing && !("ownerId" in editing)
       ? editing.listeningUrl
       : "",
   );
+  const [trackMetadataPrompt, setTrackMetadataPrompt] = useState<{ url: string; title: string; composers: string[] } | null>(null);
+  const [loadingTrackMetadata, setLoadingTrackMetadata] = useState(false);
+  const checkTrackLinkMetadata = async (rawUrl: string) => {
+    const url = rawUrl.trim();
+    if (modal !== "track" || editing || !url || trackMetadataPrompt?.url === url) return;
+    setLoadingTrackMetadata(true);
+    const metadata = await getListeningLinkMetadata(url);
+    setLoadingTrackMetadata(false);
+    if (metadata && (metadata.title || metadata.composers.length)) {
+      setTrackMetadataPrompt({ url, title: metadata.title, composers: metadata.composers });
+    }
+  };
+  const applyTrackMetadata = () => {
+    if (!trackMetadataPrompt || trackLink.trim() !== trackMetadataPrompt.url) return;
+    if (trackMetadataPrompt.title) setEntityName(trackMetadataPrompt.title);
+    if (trackMetadataPrompt.composers.length) setTrackComposers(trackMetadataPrompt.composers.join(", "));
+    setTrackMetadataPrompt(null);
+  };
   const [selectedMotifs, setSelectedMotifs] = useState<string[]>(
     editing && "motifIds" in editing
       ? editing.motifIds
@@ -2128,6 +2396,7 @@ function ModalView({
   const soundtrackComposerOptions = Array.from(new Set([
     ...(active?.composers || []),
     ...(active?.tracks.flatMap((track) => track.composers) || []),
+    ...(active?.albums?.flatMap((album) => album.composers || []) || []),
   ].map((composer) => composer.trim()).filter(Boolean)));
   const usedColorMap = new Map<string, string[]>();
   colorUses.forEach(({ name: colorName, color }) => {
@@ -2186,24 +2455,32 @@ function ModalView({
           throw new Error(message);
         }
         if (data?.error) throw new Error(data.error);
-        const existingUrls = new Set(imported.map((track) => normalizeListeningUrl(track.listeningUrl)));
-        const existingNames = new Set(imported.map((track) => `${track.name.trim().toLowerCase()}|${track.composers.map((x) => x.trim().toLowerCase()).sort().join(",")}`));
-        for (const item of (data?.tracks || []) as Array<{ name: string; composers: string[]; listeningUrl: string }>) {
+        const playlistTracks = imported.filter((track) =>
+          getTrackPlaylistUrl(track, playlistLinks.filter(Boolean)) === url,
+        );
+        const existingUrls = new Set(playlistTracks.map((track) => normalizeListeningUrl(track.listeningUrl)));
+        const existingNames = new Set(playlistTracks.map((track) => `${track.name.trim().toLowerCase()}|${track.composers.map((x) => x.trim().toLowerCase()).sort().join(",")}`));
+        for (const item of (data?.tracks || []) as Array<{ name: string; composers: string[]; listeningUrl: string; trackNumber?: number }>) {
           const uniqueUrl = normalizeListeningUrl(item.listeningUrl);
           const uniqueName = `${item.name.trim().toLowerCase()}|${item.composers.map((x) => x.trim().toLowerCase()).sort().join(",")}`;
           if ((uniqueUrl && existingUrls.has(uniqueUrl)) || existingNames.has(uniqueName)) continue;
           existingUrls.add(uniqueUrl);
           existingNames.add(uniqueName);
-          const nextTrackNumber = Math.max(
-            imported.length,
-            imported.reduce((highest, track) => Math.max(highest, track.trackNumber || 0), 0),
+          const playlistNumberedTracks = imported.filter((track) =>
+            getTrackPlaylistUrl(track, playlistLinks.filter(Boolean)) === url,
+          );
+          const nextTrackNumber = playlistNumberedTracks.reduce(
+            (highest, track) => Math.max(highest, track.trackNumber || 0),
+            0,
           ) + 1;
           imported.push({
             id: uid(),
             name: item.name,
             composers: item.composers,
             description: "",
-            trackNumber: nextTrackNumber,
+            trackNumber: Number(item.trackNumber) > 0 ? Number(item.trackNumber) : nextTrackNumber,
+            albumId: url,
+            playlistUrl: url,
             listeningUrl: item.listeningUrl,
             motifAppearances: [],
           });
@@ -2300,6 +2577,10 @@ function ModalView({
       setError("Add a name for this page.");
       return;
     }
+    if (modal === "track" && trackAlbums.length && !trackAlbums.some((album) => album.id === trackAlbumId)) {
+      setError("Choose which album or playlist this track belongs to.");
+      return;
+    }
     if (modal === "motif") {
       const barCount = Number(midiBarCount);
       const beatsPerBar = Number(midiTimeNumerator);
@@ -2365,6 +2646,8 @@ function ModalView({
         trackType,
         description: entityDescription,
         musicalKey,
+        albumId: trackAlbumId,
+        playlistUrl: trackAlbums.find((album) => album.id === trackAlbumId)?.playlistUrl || "",
         trackNumber: trackNumber ? Number(trackNumber) : null,
         composers: trackComposers
           .split(",")
@@ -2734,16 +3017,10 @@ function ModalView({
                   <CheckList
                     className="associated-check-list"
                     items={[...active.tracks]
-                      .sort((first, second) => {
-                        if (first.trackNumber === null) return second.trackNumber === null ? 0 : 1;
-                        if (second.trackNumber === null) return -1;
-                        return first.trackNumber - second.trackNumber;
-                      })
+                      .sort(compareTrackOrder)
                       .map((track) => ({
                         id: track.id,
-                        name: track.trackNumber
-                          ? `${track.trackNumber}. ${track.name}`
-                          : track.name,
+                        name: trackPickerName(track),
                         nameColor: track.nameColor,
                       }))}
                     selected={selectedTracks}
@@ -2789,9 +3066,47 @@ function ModalView({
                 <input
                   type="url"
                   value={trackLink}
-                  onChange={(e) => setTrackLink(e.target.value)}
+                  onChange={(e) => {
+                    setTrackLink(e.target.value);
+                    setTrackMetadataPrompt(null);
+                  }}
+                  onBlur={(e) => void checkTrackLinkMetadata(e.target.value)}
                   placeholder="https://…"
                 />
+              </Field>
+              {!editing && (loadingTrackMetadata || trackMetadataPrompt) && (
+                <div className="link-import-prompt">
+                  {loadingTrackMetadata ? <p>Checking this link for track details…</p> : (
+                    <>
+                      <p>Import the track name and composer(s) from this link?</p>
+                      <div className="link-import-actions">
+                        <button className="button button-primary" type="button" onClick={applyTrackMetadata}>Import details</button>
+                        <button className="button button-ghost" type="button" onClick={() => setTrackMetadataPrompt(null)}>Keep current details</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+              <Field label={trackAlbums.length ? "Album / playlist *" : "Album / playlist"}>
+                {trackAlbums.length ? (
+                  <select
+                    value={trackAlbumId}
+                    onChange={(event) => {
+                      const albumId = event.target.value;
+                      setTrackAlbumId(albumId);
+                      setTrackNumber(String(nextTrackNumberForAlbum(albumId)));
+                      const albumComposers = trackAlbums.find((album) => album.id === albumId)?.composers;
+                      if (albumComposers?.length) setTrackComposers(albumComposers.join(", "));
+                    }}
+                  >
+                    <option value="">Choose an album or playlist</option>
+                    {trackAlbums.map((album) => {
+                      return <option key={album.id} value={album.id}>{albumTitle(album.id)}</option>;
+                    })}
+                  </select>
+                ) : (
+                  <input value="Standalone track (no album or playlist link)" disabled />
+                )}
               </Field>
               <div className="form-row">
                 <Field label="Track number">
@@ -2856,16 +3171,10 @@ function ModalView({
                     className="associated-check-list"
                     items={[...(active?.tracks || [])]
                       .filter((track) => !editing || track.id !== editing.id)
-                      .sort((first, second) => {
-                        if (first.trackNumber === null) return second.trackNumber === null ? 0 : 1;
-                        if (second.trackNumber === null) return -1;
-                        return first.trackNumber - second.trackNumber;
-                      })
+                      .sort(compareTrackOrder)
                       .map((track) => ({
                         id: track.id,
-                        name: track.trackNumber
-                          ? `${track.trackNumber}. ${track.name}`
-                          : track.name,
+                        name: trackPickerName(track),
                         nameColor: track.nameColor,
                       }))}
                     selected={selectedRelatedTracks}

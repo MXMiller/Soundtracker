@@ -53,6 +53,13 @@ export interface TrackMotifAppearance {
 
 export type TrackType = 'Score' | 'Song' | 'Musical Number'
 
+export interface SoundtrackAlbum {
+  id: string
+  name: string
+  playlistUrl?: string
+  composers?: string[]
+}
+
 export interface Track {
   id: string
   name: string
@@ -62,6 +69,8 @@ export interface Track {
   description: string
   musicalKey?: string
   trackNumber: number | null
+  albumId?: string
+  playlistUrl?: string
   listeningUrl: string
   motifAppearances: TrackMotif[]
   relatedTrackIds?: string[]
@@ -79,6 +88,8 @@ export interface Soundtrack {
   description: string
   listeningUrl: string
   playlistLinks?: string[]
+  albums?: SoundtrackAlbum[]
+  albumOrder?: string[]
   visibility: Visibility
   createdAt: string
   updatedAt: string

@@ -52,9 +52,13 @@ export interface AppPageRouterProps {
   onEditTrackMotif: (motifId: string) => void;
   onDeleteEntity: (section: SoundtrackSection, id: string) => void;
   onAddEntity: (section: SoundtrackSection) => void;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
+  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
+  onDeleteAlbum: (id: string) => void;
+  onReorderAlbums: (orderedAlbumIds: string[]) => void;
   currentUserId: string;
   onOpenProfile: (userId: string) => void;
-  onReorderTracks: (orderedTrackIds: string[]) => void;
+  onReorderTracks: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
   onReorderSoundtracks: (orderedSoundtrackIds: string[]) => void;
   onReorderStoryItems: (orderedStoryItemIds: string[]) => void;
   onReorderLeitmotifs: (orderedLeitmotifIds: string[]) => void;
@@ -144,6 +148,10 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       onEditEntity={props.onEditEntity}
       onDeleteEntity={props.onDeleteEntity}
       onAddEntity={props.onAddEntity}
+      onAddAlbum={props.onAddAlbum}
+      onEditAlbum={props.onEditAlbum}
+      onDeleteAlbum={props.onDeleteAlbum}
+      onReorderAlbums={props.onReorderAlbums}
       onOpenProfile={props.onOpenProfile}
       onReorderTracks={props.onReorderTracks}
       onReorderStoryItems={props.onReorderStoryItems}

@@ -12,14 +12,13 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import type { BoardNodeKind, BoardPositions, Soundtrack, SoundtrackEntity, SoundtrackSection } from "../types";
 import { contrastingInk, niceDate, exportMarkdown } from "../utils";
 import StoryItemsPage from "./StoryItemsPage";
 import LeitmotifsPage from "./LeitmotifsPage";
 import TracksPage from "./TracksPage";
 import WhiteboardPage from "./WhiteboardPage";
-import TrackPlayer from "../components/TrackPlayer";
 
 interface SoundtrackPageProps {
   soundtrack: Soundtrack;
@@ -39,8 +38,12 @@ interface SoundtrackPageProps {
   onEditEntity: (section: SoundtrackSection, entity: SoundtrackEntity) => void;
   onDeleteEntity: (section: SoundtrackSection, id: string) => void;
   onAddEntity: (section: SoundtrackSection) => void;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
+  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
+  onDeleteAlbum: (id: string) => void;
+  onReorderAlbums: (orderedAlbumIds: string[]) => void;
   onOpenProfile: (userId: string) => void;
-  onReorderTracks: (orderedTrackIds: string[]) => void;
+  onReorderTracks: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
   onReorderStoryItems: (orderedStoryItemIds: string[]) => void;
   onReorderLeitmotifs: (orderedLeitmotifIds: string[]) => void;
   onAssociateBoardNodes: (source: { id: string; kind: BoardNodeKind }, target: { id: string; kind: BoardNodeKind }) => boolean;
@@ -97,6 +100,10 @@ export default function SoundtrackPage({
   onEditEntity,
   onDeleteEntity,
   onAddEntity,
+  onAddAlbum,
+  onEditAlbum,
+  onDeleteAlbum,
+  onReorderAlbums,
   onOpenProfile,
   onReorderTracks,
   onReorderStoryItems,
@@ -106,12 +113,8 @@ export default function SoundtrackPage({
   onSetBoardEdgeLabel,
 }: SoundtrackPageProps) {
   const heading = sectionHeading[section];
-  const savedPlaylistLinks = (soundtrack.playlistLinks || []).filter(Boolean);
-  const playlistLinks = savedPlaylistLinks.length
-    ? savedPlaylistLinks
-    : soundtrack.listeningUrl
-      ? [soundtrack.listeningUrl]
-      : [];
+  const playlistLinks = (soundtrack.playlistLinks || []).filter(Boolean);
+  if (!playlistLinks.length && soundtrack.listeningUrl) playlistLinks.push(soundtrack.listeningUrl);
 
   return (
     <div className="content soundtrack-page">
@@ -161,13 +164,6 @@ export default function SoundtrackPage({
               <AudioLines size={14} /> {soundtrack.tracks.length} tracks
             </span>
           </div>
-          {playlistLinks.length > 0 && (
-            <div className="soundtrack-playlist-players" aria-label="Soundtrack playlist and album players">
-              {playlistLinks.map((url, index) => (
-                <TrackPlayer key={`${url}-${index}`} url={url} />
-              ))}
-            </div>
-          )}
         </div>
         <div className="hero-menu">
           <button
@@ -213,6 +209,12 @@ export default function SoundtrackPage({
 
       <div className="workspace-tabs">
         <button
+          className={section === "tracks" ? "active" : ""}
+          onClick={() => onChangeSection("tracks")}
+        >
+          <AudioLines size={16} /> Tracklist
+        </button>
+        <button
           className={section === "story" ? "active" : ""}
           onClick={() => onChangeSection("story")}
         >
@@ -223,12 +225,6 @@ export default function SoundtrackPage({
           onClick={() => onChangeSection("motifs")}
         >
           <Music2 size={16} /> Leitmotifs
-        </button>
-        <button
-          className={section === "tracks" ? "active" : ""}
-          onClick={() => onChangeSection("tracks")}
-        >
-          <AudioLines size={16} /> Tracklist
         </button>
         <button
           className={section === "board" ? "active" : ""}
@@ -293,7 +289,10 @@ export default function SoundtrackPage({
             onOpen={onOpenEntity}
             onEdit={(entity) => onEditEntity("tracks", entity)}
             onDelete={(id) => onDeleteEntity("tracks", id)}
-            onAdd={() => onAddEntity("tracks")}
+            onAddAlbum={onAddAlbum}
+            onEditAlbum={onEditAlbum}
+            onDeleteAlbum={onDeleteAlbum}
+            onReorderAlbums={onReorderAlbums}
             onReorder={onReorderTracks}
           />
         )}

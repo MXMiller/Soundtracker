@@ -70,7 +70,7 @@ export function CollectionPage({
   onReorderSoundtracks,
 }: CollectionPageProps) {
   const [draggedSoundtrackId, setDraggedSoundtrackId] = useState<string | null>(null);
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; position: "before" | "after" } | null>(null);
   const copy = pageCopy[page];
   const sharedCount = useMemo(
     () =>
@@ -80,19 +80,17 @@ export function CollectionPage({
     [currentUserId, isMine, soundtracks],
   );
 
-  function dropSoundtrack(event: React.DragEvent<HTMLElement>, targetId: string) {
+  function dropSoundtrack(event: React.DragEvent<HTMLElement>, targetId: string, position: "before" | "after") {
     event.preventDefault();
     const sourceId = event.dataTransfer.getData("text/plain") || draggedSoundtrackId;
     if (!sourceId || sourceId === targetId) return;
-    const ordered = visibleSoundtracks.map((item) => item.id);
-    const sourceIndex = ordered.indexOf(sourceId);
+    const ordered = visibleSoundtracks.map((item) => item.id).filter((id) => id !== sourceId);
     const targetIndex = ordered.indexOf(targetId);
-    if (sourceIndex < 0 || targetIndex < 0) return;
-    ordered.splice(sourceIndex, 1);
-    ordered.splice(targetIndex, 0, sourceId);
+    if (!visibleSoundtracks.some((item) => item.id === sourceId) || targetIndex < 0) return;
+    ordered.splice(targetIndex + (position === "after" ? 1 : 0), 0, sourceId);
     onReorderSoundtracks(ordered);
     setDraggedSoundtrackId(null);
-    setDropTargetId(null);
+    setDropTarget(null);
   }
 
   return (
@@ -168,23 +166,28 @@ export function CollectionPage({
               onOpenProfile={onOpenProfile}
               canReorder={page === "library" && !query}
               isDragging={draggedSoundtrackId === item.id}
-              isDropTarget={dropTargetId === item.id && draggedSoundtrackId !== item.id}
+              isDropTarget={dropTarget?.id === item.id && draggedSoundtrackId !== item.id}
               onDragStart={(event) => {
                 if (page !== "library" || query) return;
                 setDraggedSoundtrackId(item.id);
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", item.id);
+                setDropTarget(null);
               }}
               onDragOver={(event) => {
                 if (page !== "library" || query) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
-                setDropTargetId(item.id);
+                const bounds = event.currentTarget.getBoundingClientRect();
+                setDropTarget({ id: item.id, position: event.clientY >= bounds.top + bounds.height / 2 ? "after" : "before" });
               }}
-              onDrop={(event) => dropSoundtrack(event, item.id)}
+              onDrop={(event) => {
+                const bounds = event.currentTarget.getBoundingClientRect();
+                dropSoundtrack(event, item.id, event.clientY >= bounds.top + bounds.height / 2 ? "after" : "before");
+              }}
               onDragEnd={() => {
                 setDraggedSoundtrackId(null);
-                setDropTargetId(null);
+                setDropTarget(null);
               }}
             />
           ))}

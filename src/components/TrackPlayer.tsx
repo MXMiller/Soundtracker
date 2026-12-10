@@ -1,12 +1,20 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type PlayerSource =
   | { kind: "iframe"; src: string; title: string; height: number; playerClass: string; aspectRatio?: string }
-  | { kind: "spotify"; uri: string; height: number }
+  | { kind: "spotify"; uri: string; height: number; startAt?: number }
   | { kind: "audio"; src: string; title: string }
   | { kind: "link"; src: string; title: string };
 
-type SpotifyEmbedController = { play: () => void; destroy: () => void };
+type SpotifyPlaybackUpdate = {
+  data: { position: number; duration: number; isPaused: boolean };
+};
+type SpotifyEmbedController = {
+  play: () => void;
+  destroy: () => void;
+  loadEntity: (uri: string, preferVideo?: boolean, startAt?: number) => void;
+  addListener: (event: "playback_update", listener: (update: SpotifyPlaybackUpdate) => void) => void;
+};
 type SpotifyIframeApi = {
   createController: (
     element: HTMLElement,
@@ -37,16 +45,38 @@ function loadSpotifyIframeApi(): Promise<SpotifyIframeApi> {
         script = document.createElement("script");
         script.src = "https://open.spotify.com/embed/iframe-api/v1";
         script.async = true;
-        document.body.appendChild(script);
       }
       script.addEventListener("error", () => reject(new Error("Spotify player API could not load.")), { once: true });
+      if (!script.isConnected) document.body.appendChild(script);
     });
   }
   return spotifyApiPromise;
 }
 
-function SpotifyAutoPlayer({ uri, height }: { uri: string; height: number }) {
+function formatPlayerTime(milliseconds: number) {
+  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function SpotifyEmbedPlayer({
+  uri,
+  height,
+  autoPlay,
+  startAt,
+  id,
+  showElapsedTime,
+}: {
+  uri: string;
+  height: number;
+  autoPlay: boolean;
+  startAt?: number;
+  id?: string;
+  showElapsedTime: boolean;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [playbackTime, setPlaybackTime] = useState<{ position: number; duration: number }>();
 
   useEffect(() => {
     let cancelled = false;
@@ -63,7 +93,13 @@ function SpotifyAutoPlayer({ uri, height }: { uri: string; height: number }) {
               return;
             }
             controller = embedController;
-            void embedController.play();
+            if (showElapsedTime) {
+              embedController.addListener("playback_update", ({ data }) => {
+                setPlaybackTime({ position: data.position, duration: data.duration });
+              });
+            }
+            if (startAt !== undefined) embedController.loadEntity(uri, false, startAt);
+            if (autoPlay || startAt !== undefined) void embedController.play();
           },
         );
       })
@@ -76,16 +112,69 @@ function SpotifyAutoPlayer({ uri, height }: { uri: string; height: number }) {
       cancelled = true;
       controller?.destroy();
     };
-  }, [height, uri]);
+  }, [autoPlay, height, showElapsedTime, startAt, uri]);
 
-  return <div className="track-player track-player-spotify" ref={containerRef} />;
+  return (
+    <div className="track-player track-player-spotify" id={id}>
+      <div ref={containerRef} />
+      {showElapsedTime && playbackTime && playbackTime.duration > 0 && (
+        <div className="spotify-elapsed-time" aria-live="polite">
+          Current time {formatPlayerTime(playbackTime.position)}
+          <span> / {formatPlayerTime(playbackTime.duration)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type SoundCloudWidget = {
+  bind: (event: string, callback: () => void) => void;
+  seekTo: (milliseconds: number) => void;
+  play: () => void;
+  getDuration: (callback: (milliseconds: number) => void) => void;
+};
+type SoundCloudWidgetApi = ((iframe: HTMLIFrameElement) => SoundCloudWidget) & {
+  Events: { READY: string };
+};
+type SoundCloudApi = { Widget: SoundCloudWidgetApi };
+
+declare global {
+  interface Window {
+    SC?: SoundCloudApi;
+  }
+}
+
+let soundCloudApiPromise: Promise<SoundCloudApi> | null = null;
+
+function loadSoundCloudApi(): Promise<SoundCloudApi> {
+  if (window.SC?.Widget) return Promise.resolve(window.SC);
+  if (!soundCloudApiPromise) {
+    soundCloudApiPromise = new Promise((resolve, reject) => {
+      let script = document.querySelector<HTMLScriptElement>('script[src="https://w.soundcloud.com/player/api.js"]');
+      const onLoad = () => {
+        if (window.SC?.Widget) resolve(window.SC);
+        else reject(new Error("SoundCloud player API could not load."));
+      };
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://w.soundcloud.com/player/api.js";
+        script.async = true;
+      }
+      script.addEventListener("load", onLoad, { once: true });
+      script.addEventListener("error", () => reject(new Error("SoundCloud player API could not load.")), { once: true });
+      if (!script.isConnected) document.body.appendChild(script);
+    });
+  }
+  return soundCloudApiPromise;
 }
 
 function hostMatches(host: string, domain: string) {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
-function getPlayerSource(rawUrl: string, autoPlay: boolean): PlayerSource {
+type SeekRequest = { seconds: number; id: number };
+
+function getPlayerSource(rawUrl: string, autoPlay: boolean, seekRequest?: SeekRequest): PlayerSource {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -104,10 +193,11 @@ function getPlayerSource(rawUrl: string, autoPlay: boolean): PlayerSource {
       : url.searchParams.get("v") || (parts[0] === "embed" || parts[0] === "shorts" || parts[0] === "live" ? parts[1] : "");
     const playlistId = url.searchParams.get("list");
     if (playlistId) {
-      const embedUrl = new URL("https://www.youtube-nocookie.com/embed/videoseries");
+      const embedUrl = new URL(`https://www.youtube-nocookie.com/embed/${videoId ? encodeURIComponent(videoId) : "videoseries"}`);
       embedUrl.searchParams.set("list", playlistId);
       embedUrl.searchParams.set("playsinline", "1");
-      if (autoPlay) embedUrl.searchParams.set("autoplay", "1");
+      if (autoPlay || seekRequest) embedUrl.searchParams.set("autoplay", "1");
+      if (seekRequest) embedUrl.searchParams.set("start", String(seekRequest.seconds));
       return {
         kind: "iframe",
         src: embedUrl.toString(),
@@ -120,7 +210,8 @@ function getPlayerSource(rawUrl: string, autoPlay: boolean): PlayerSource {
     if (videoId) {
       const embedUrl = new URL(`https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}`);
       embedUrl.searchParams.set("playsinline", "1");
-      if (autoPlay) embedUrl.searchParams.set("autoplay", "1");
+      if (autoPlay || seekRequest) embedUrl.searchParams.set("autoplay", "1");
+      if (seekRequest) embedUrl.searchParams.set("start", String(seekRequest.seconds));
       return {
         kind: "iframe",
         src: embedUrl.toString(),
@@ -141,13 +232,14 @@ function getPlayerSource(rawUrl: string, autoPlay: boolean): PlayerSource {
         kind: "spotify",
         uri: `spotify:${type}:${id}`,
         height,
+        startAt: seekRequest?.seconds,
       };
     }
   }
 
   if (hostMatches(host, "soundcloud.com")) {
     if (host === "w.soundcloud.com" && url.pathname === "/player/") {
-      if (autoPlay) url.searchParams.set("auto_play", "true");
+      if (autoPlay || seekRequest) url.searchParams.set("auto_play", "true");
       return {
         kind: "iframe",
         src: url.toString(),
@@ -267,19 +359,100 @@ function getPlayerSource(rawUrl: string, autoPlay: boolean): PlayerSource {
   return { kind: "link", src: url.toString(), title: "Open listening link" };
 }
 
+export function supportsTrackTimestampSeeking(rawUrl: string): boolean {
+  const source = getPlayerSource(rawUrl, false);
+  return source.kind === "audio" || source.kind === "spotify" || (
+    source.kind === "iframe" &&
+    (source.playerClass === "track-player-youtube" || source.playerClass === "track-player-soundcloud")
+  );
+}
+
 export default function TrackPlayer({
   url,
   autoPlay = false,
+  seekRequest,
+  id,
+  showElapsedTime = false,
 }: {
   url: string;
   autoPlay?: boolean;
+  seekRequest?: SeekRequest;
+  id?: string;
+  showElapsedTime?: boolean;
 }) {
-  const source = useMemo(() => getPlayerSource(url, autoPlay), [url, autoPlay]);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const soundCloudWidgetRef = useRef<SoundCloudWidget | null>(null);
+  const soundCloudReadyRef = useRef(false);
+  const latestSeekRequestRef = useRef(seekRequest);
+  latestSeekRequestRef.current = seekRequest;
+  const source = useMemo(() => getPlayerSource(url, autoPlay, seekRequest), [url, autoPlay, seekRequest?.id]);
+
+  useEffect(() => {
+    if (source.kind !== "audio" || !seekRequest || !audioRef.current) return;
+    const audio = audioRef.current;
+    const seekAndPlay = () => {
+      audio.currentTime = seekRequest.seconds;
+      void audio.play().catch(() => undefined);
+    };
+    if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      seekAndPlay();
+      return;
+    }
+    audio.addEventListener("loadedmetadata", seekAndPlay, { once: true });
+    return () => audio.removeEventListener("loadedmetadata", seekAndPlay);
+  }, [seekRequest?.id, source]);
+
+  useEffect(() => {
+    if (source.kind !== "iframe" || source.playerClass !== "track-player-soundcloud" || !iframeRef.current) return;
+    const iframe = iframeRef.current;
+    let cancelled = false;
+    void loadSoundCloudApi()
+      .then((api) => {
+        if (cancelled) return;
+        const widget = api.Widget(iframe);
+        soundCloudWidgetRef.current = widget;
+        const seekToLatestAppearance = () => {
+          const request = latestSeekRequestRef.current;
+          if (!request) return;
+          widget.seekTo(request.seconds * 1000);
+          widget.play();
+        };
+        widget.bind(api.Widget.Events.READY, () => {
+          if (cancelled) return;
+          soundCloudReadyRef.current = true;
+          seekToLatestAppearance();
+        });
+        widget.getDuration((duration) => {
+          if (cancelled || duration <= 0) return;
+          soundCloudReadyRef.current = true;
+          seekToLatestAppearance();
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      soundCloudReadyRef.current = false;
+      soundCloudWidgetRef.current = null;
+    };
+  }, [url]);
+
+  useEffect(() => {
+    if (
+      source.kind !== "iframe" ||
+      source.playerClass !== "track-player-soundcloud" ||
+      !seekRequest ||
+      !soundCloudReadyRef.current ||
+      !soundCloudWidgetRef.current
+    ) return;
+    soundCloudWidgetRef.current.seekTo(seekRequest.seconds * 1000);
+    soundCloudWidgetRef.current.play();
+  }, [seekRequest?.id, source]);
 
   if (source.kind === "audio") {
     return (
-      <div className="track-player track-player-audio">
-        <audio controls autoPlay={autoPlay} preload="none" src={source.src}>
+      <div className="track-player track-player-audio" id={id}>
+        <audio ref={audioRef} controls autoPlay={autoPlay} preload="none" src={source.src}>
           Your browser does not support audio playback.
         </audio>
       </div>
@@ -287,26 +460,24 @@ export default function TrackPlayer({
   }
 
   if (source.kind === "spotify") {
-    if (autoPlay) return <SpotifyAutoPlayer uri={source.uri} height={source.height} />;
     return (
-      <div className="track-player">
-        <iframe
-          title="Spotify player"
-          src={`https://open.spotify.com/embed/${source.uri.replace("spotify:", "").replace(":", "/")}`}
-          height={source.height}
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share"
-          allowFullScreen
-          loading="lazy"
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      </div>
+      <SpotifyEmbedPlayer
+        key={seekRequest?.id}
+        id={id}
+        uri={source.uri}
+        height={source.height}
+        autoPlay={autoPlay}
+        startAt={source.startAt}
+        showElapsedTime={showElapsedTime}
+      />
     );
   }
 
   if (source.kind === "iframe") {
     return (
-      <div className={`track-player ${source.playerClass}${source.aspectRatio ? " track-player-video" : ""}`}>
+      <div className={`track-player ${source.playerClass}${source.aspectRatio ? " track-player-video" : ""}`} id={id} key={source.playerClass === "track-player-soundcloud" ? undefined : seekRequest?.id}>
         <iframe
+          ref={iframeRef}
           title={source.title}
           src={source.src}
           height={source.height}
