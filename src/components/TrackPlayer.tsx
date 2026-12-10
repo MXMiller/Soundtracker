@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
 
 type PlayerSource =
   | { kind: "iframe"; src: string; title: string; height: number; playerClass: string; aspectRatio?: string }
@@ -494,7 +495,11 @@ export default function TrackPlayer({
   return (
     <div className="track-player track-player-unavailable">
       <span>This source does not provide an embeddable player.</span>
-      {source.src && <a href={source.src} target="_blank" rel="noreferrer">Open listening link</a>}
+      {source.src && (
+        <a className="button button-outline track-player-unavailable-link" href={source.src} target="_blank" rel="noreferrer">
+          <ExternalLink size={14} /> Open track
+        </a>
+      )}
     </div>
   );
 }

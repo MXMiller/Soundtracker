@@ -107,6 +107,15 @@ export function SoundtrackCard({
     <article
       className={`soundtrack-card${isDragging ? " is-dragging" : ""}${isDropTarget ? " is-drop-target" : ""}`}
       draggable={canReorder}
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -119,7 +128,6 @@ export function SoundtrackCard({
           "--staff-background": bannerColor,
           "--staff-line": contrastingInk(bannerColor),
         } as CSSProperties}
-        onClick={onOpen}
       >
         {artwork && <img className="link-artwork-image" src={artwork} alt={`${firstAlbum?.name || item.name} cover art`} />}
       </button>
@@ -131,7 +139,10 @@ export function SoundtrackCard({
           </span>
           <button
             className={`icon-button tiny-heart ${isFavorite ? "is-favorite" : ""}`}
-            onClick={onFavorite}
+            onClick={(event) => {
+              event.stopPropagation();
+              onFavorite();
+            }}
             aria-label="Toggle favorite"
           >
             <Heart size={16} fill={isFavorite ? "currentColor" : "none"} />
@@ -153,7 +164,10 @@ export function SoundtrackCard({
             : "Composer not listed"}
           {!isMine && (
             <>
-              <span>·</span> Shared by <button className="inline-profile-link" onClick={() => onOpenProfile?.(item.ownerId)}>{item.ownerName}</button>
+              <span>·</span> Shared by <button className="inline-profile-link" onClick={(event) => {
+                event.stopPropagation();
+                onOpenProfile?.(item.ownerId);
+              }}>{item.ownerName}</button>
             </>
           )}
         </div>

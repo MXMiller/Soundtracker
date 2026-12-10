@@ -313,6 +313,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .soundtrack-card {
   position: relative;
   overflow: visible;
+  cursor: pointer;
   transition: transform .18s, box-shadow .18s;
 }
 
@@ -1783,24 +1784,28 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .track-player-unavailable {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 12px 14px;
-  border: 1px solid #d8d6d0;
-  background: #fff;
+  align-items: flex-start;
+  gap: 8px 12px;
   color: #555;
   font-size: 13px;
+  font-weight: 400;
 }
 
-.track-player-unavailable a {
-  color: #292929;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.track-player-unavailable-link {
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  height: 36px;
+  font-size: 13px;
 }
 
 .entity-page-body > .track-player {
   grid-column: 2;
   margin: 0;
+}
+
+.entity-page-body > .track-player-unavailable {
+  align-self: start;
 }
 
 .track-row.has-track-player {
