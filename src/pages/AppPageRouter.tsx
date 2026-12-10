@@ -52,9 +52,9 @@ export interface AppPageRouterProps {
   onEditTrackMotif: (motifId: string) => void;
   onDeleteEntity: (section: SoundtrackSection, id: string) => void;
   onAddEntity: (section: SoundtrackSection) => void;
-  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
-  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
-  onDeleteAlbum: (id: string) => void;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   currentUserId: string;
   onOpenProfile: (userId: string) => void;

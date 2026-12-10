@@ -738,6 +738,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .track-row {
   position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   border-radius: 2px;
   border-left: 3px solid #53657a;
   background: repeating-linear-gradient(to bottom, #fffdf7 0 25px, #b7c0c51a 26px, #fffdf7 27px);
@@ -747,22 +751,27 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .tracklist-album-groups {
   grid-column: 1 / -1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
-.tracklist-album-create {
+.tracklist-create-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   justify-content: flex-end;
   margin-bottom: -10px;
 }
 
-.album-editor-modal {
-  width: min(620px, 100%);
-}
-
-.album-editor-modal .modal-form {
-  display: grid;
-  gap: 16px;
+.tracklist-heading {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 0;
 }
 
 .album-editor-order {
@@ -771,7 +780,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .tracklist-album-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .tracklist-album-heading {
@@ -779,6 +793,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
   padding: 0 0 9px;
   border-bottom: 1px solid #c8c3b9;
 }
@@ -799,6 +815,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .tracklist-album-heading h3 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: #292929;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 23px;
@@ -807,10 +825,27 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .tracklist-album-heading-copy {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
+}
+
+.tracklist-album-heading-main {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.tracklist-album-description {
+  max-width: 100%;
+  margin: 5px 0 0;
+  color: #4b4b48;
+  font-family: var(--handwriting);
+  font-size: 17px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .tracklist-album-actions {
@@ -1374,6 +1409,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     transparent 1px 12px
   );
   content: "";
+}
+
+.detail-banner.music-staff-banner::before {
+  display: none;
 }
 
 .music-staff-banner::after {
@@ -3336,7 +3375,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .track-info {
   flex: 0 1 25%;
-  min-width: 145px;
+  min-width: 0;
+  max-width: 25%;
+}
+
+.track-title {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
 }
 
 .track-composers {
@@ -3353,7 +3403,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .track-description-column {
   flex: 0 1 31%;
-  min-width: 100px;
+  min-width: 0;
   height: 24px;
   margin-right: 0;
   overflow: hidden;
@@ -3371,7 +3421,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .track-features {
   display: grid;
   flex: 0 1 220px;
-  min-width: 150px;
+  min-width: 0;
   justify-items: start;
   align-content: start;
   gap: 4px;
@@ -3703,5 +3753,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     grid-column: 1;
     grid-row: 2;
   }
+}
+
+select {
+  appearance: none;
+  padding-right: 34px !important;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #555 50%),
+    linear-gradient(135deg, #555 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 9px) 50%;
+  background-size: 5px 5px;
 }
 

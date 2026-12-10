@@ -58,6 +58,7 @@ export interface SoundtrackAlbum {
   name: string
   playlistUrl?: string
   composers?: string[]
+  description?: string
 }
 
 export interface Track {

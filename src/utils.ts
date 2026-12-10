@@ -133,6 +133,7 @@ export function getSoundtrackAlbums(soundtrack: Soundtrack): SoundtrackAlbum[] {
       name: savedAlbum?.name || (inferredName === "Open listening link" ? `Album / playlist ${index + 1}` : inferredName),
       playlistUrl,
       composers: savedAlbum?.composers || [],
+      description: savedAlbum?.description || "",
     };
   });
   const emptyAlbums = (soundtrack.albums || []).filter((album) => !album.playlistUrl);

@@ -38,9 +38,9 @@ interface SoundtrackPageProps {
   onEditEntity: (section: SoundtrackSection, entity: SoundtrackEntity) => void;
   onDeleteEntity: (section: SoundtrackSection, id: string) => void;
   onAddEntity: (section: SoundtrackSection) => void;
-  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
-  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
-  onDeleteAlbum: (id: string) => void;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   onOpenProfile: (userId: string) => void;
   onReorderTracks: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
@@ -234,7 +234,7 @@ export default function SoundtrackPage({
         </button>
       </div>
 
-      <div className="section-heading">
+      {section !== "tracks" && <div className="section-heading">
         <div>
           <div className="eyebrow muted-eyebrow">{heading.eyebrow}</div>
           <h2>{heading.title}</h2>
@@ -248,7 +248,7 @@ export default function SoundtrackPage({
             <Plus size={16} /> Add {heading.addLabel}
           </button>
         )}
-      </div>
+      </div>}
 
       {section === "board" ? (
         <WhiteboardPage
@@ -285,10 +285,12 @@ export default function SoundtrackPage({
         {section === "tracks" && (
           <TracksPage
             soundtrack={soundtrack}
+            heading={heading}
             canEdit={canEdit}
             onOpen={onOpenEntity}
             onEdit={(entity) => onEditEntity("tracks", entity)}
             onDelete={(id) => onDeleteEntity("tracks", id)}
+            onAddTrack={() => onAddEntity("tracks")}
             onAddAlbum={onAddAlbum}
             onEditAlbum={onEditAlbum}
             onDeleteAlbum={onDeleteAlbum}

@@ -6,6 +6,8 @@ import {
   Layers3,
   MoreHorizontal,
   Music2,
+  Pause,
+  Play,
   Search,
   Trash2,
   X,
@@ -441,15 +443,15 @@ export function TrackCard({
         style={{ "--track-play-color": item.nameColor || active.nameColor || "#292929" } as CSSProperties}
         type="button"
         disabled={!listeningUrl}
-        aria-label={playerOpen ? `Close audio player for ${item.name}` : `Play ${item.name}`}
+        aria-label={playerOpen ? `Pause ${item.name}` : `Play ${item.name}`}
         aria-expanded={playerOpen}
-        title={listeningUrl ? (playerOpen ? "Close audio player" : "Play track") : "No listening link"}
+        title={listeningUrl ? (playerOpen ? "Pause track" : "Play track") : "No listening link"}
         onClick={(event) => {
           event.stopPropagation();
           if (listeningUrl) setPlayerOpen((open) => !open);
         }}
       >
-        <AudioLines size={18} />
+        {playerOpen ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
       </button>
       <div className="track-info">
         <button

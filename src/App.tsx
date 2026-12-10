@@ -780,7 +780,7 @@ function App() {
   function reorderSoundtrackAlbums(orderedAlbumIds: string[]) {
     patchActive((item) => ({ ...item, albumOrder: orderedAlbumIds }));
   }
-  function editSoundtrackAlbum(id: string, name: string, playlistUrl: string, requestedOrder: number, composers: string[]): boolean {
+  function editSoundtrackAlbum(id: string, name: string, playlistUrl: string, requestedOrder: number, composers: string[], description: string): boolean {
     const cleanName = name.trim();
     const cleanUrl = playlistUrl.trim();
     if (!active || !cleanName) return false;
@@ -798,7 +798,7 @@ function App() {
       if (cleanUrl && !nextLinks.includes(cleanUrl)) nextLinks.push(cleanUrl);
       const albumsWithEdit = [
         ...(item.albums || []).filter((album) => album.id !== id),
-        { id, name: cleanName, composers, ...(cleanUrl ? { playlistUrl: cleanUrl } : {}) },
+        { id, name: cleanName, composers, description, ...(cleanUrl ? { playlistUrl: cleanUrl } : {}) },
       ];
       const nextSoundtrack = {
         ...item,
@@ -822,10 +822,10 @@ function App() {
     showToast("Album updated");
     return true;
   }
-  function deleteSoundtrackAlbum(id: string) {
+  function deleteSoundtrackAlbum(id: string, displayName?: string) {
     const album = active ? getSoundtrackAlbums(active).find((item) => item.id === id) : null;
     if (!active || !album) return;
-    setPendingDeletion({ type: "album", soundtrackId: active.id, id, name: album.name });
+    setPendingDeletion({ type: "album", soundtrackId: active.id, id, name: displayName || album.name });
   }
   function confirmDeleteSoundtrackAlbum(soundtrackId: string, id: string) {
     if (!active || active.id !== soundtrackId) return;
@@ -878,7 +878,7 @@ function App() {
       return userLibraryOrder === undefined ? item : { ...item, userLibraryOrder };
     }));
   }
-  function addSoundtrackAlbum(name: string, playlistUrl: string, requestedOrder: number, composers: string[]): boolean {
+  function addSoundtrackAlbum(name: string, playlistUrl: string, requestedOrder: number, composers: string[], description: string): boolean {
     const cleanName = name.trim();
     if (!active || !cleanName) return false;
     const cleanUrl = playlistUrl.trim();
@@ -889,7 +889,7 @@ function App() {
     const id = uid();
     patchActive((item) => ({
       ...item,
-      albums: [...(item.albums || []), { id, name: cleanName, composers, ...(cleanUrl ? { playlistUrl: cleanUrl } : {}) }],
+      albums: [...(item.albums || []), { id, name: cleanName, composers, description, ...(cleanUrl ? { playlistUrl: cleanUrl } : {}) }],
       albumOrder: (() => {
         const order = getSoundtrackAlbums(item).map((album) => album.id);
         const insertionIndex = Math.max(0, Math.min(order.length, Math.floor(requestedOrder) - 1));

@@ -1,4 +1,4 @@
-import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { TrackCard } from "../components/EntityCards";
 import type { Soundtrack, SoundtrackAlbum, Track } from "../types";
@@ -14,13 +14,15 @@ import {
 
 interface TracksPageProps {
   soundtrack: Soundtrack;
+  heading: { eyebrow: string; title: string; description: string };
   canEdit: boolean;
   onOpen: (item: Track) => void;
   onEdit: (item: Track) => void;
   onDelete: (id: string) => void;
-  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
-  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[]) => boolean;
-  onDeleteAlbum: (id: string) => void;
+  onAddTrack: () => void;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   onReorder: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
 }
@@ -30,10 +32,12 @@ type AlbumDropTarget = { albumId: string; position: "before" | "after" };
 
 export default function TracksPage({
   soundtrack,
+  heading,
   canEdit,
   onOpen,
   onEdit,
   onDelete,
+  onAddTrack,
   onAddAlbum,
   onEditAlbum,
   onDeleteAlbum,
@@ -44,7 +48,7 @@ export default function TracksPage({
   const [draggedAlbumId, setDraggedAlbumId] = useState<string | null>(null);
   const [trackDropTarget, setTrackDropTarget] = useState<TrackDropTarget | null>(null);
   const [albumDropTarget, setAlbumDropTarget] = useState<AlbumDropTarget | null>(null);
-  const [albumForm, setAlbumForm] = useState<{ id: string | null; name: string; playlistUrl: string; order: string; composers: string } | null>(null);
+  const [albumForm, setAlbumForm] = useState<{ id: string | null; name: string; playlistUrl: string; order: string; composers: string; description: string } | null>(null);
   const [albumMetadataPrompt, setAlbumMetadataPrompt] = useState<{ url: string; title: string; composers: string[] } | null>(null);
   const [loadingAlbumMetadata, setLoadingAlbumMetadata] = useState(false);
   const [linkTitles, setLinkTitles] = useState<Record<string, string>>({});
@@ -84,10 +88,11 @@ export default function TracksPage({
     const currentIndex = album ? albums.findIndex((item) => item.id === album.id) : -1;
     setAlbumForm({
       id: album?.id || null,
-      name: album?.name || "",
+      name: album ? albumTitle(album, currentIndex) : "",
       playlistUrl: album?.playlistUrl || "",
       order: String(currentIndex >= 0 ? currentIndex + 1 : albums.length + 1),
       composers: album?.composers?.join(", ") || "",
+      description: album?.description || "",
     });
     setAlbumMetadataPrompt(null);
   }
@@ -119,8 +124,8 @@ export default function TracksPage({
     const parsedOrder = Number(albumForm.order);
     const order = Number.isFinite(parsedOrder) && parsedOrder > 0 ? Math.floor(parsedOrder) : albums.length + 1;
     const saved = albumForm.id
-      ? onEditAlbum(albumForm.id, albumForm.name, albumForm.playlistUrl, order, albumForm.composers.split(",").map((name) => name.trim()).filter(Boolean))
-      : onAddAlbum(albumForm.name, albumForm.playlistUrl, order, albumForm.composers.split(",").map((name) => name.trim()).filter(Boolean));
+      ? onEditAlbum(albumForm.id, albumForm.name, albumForm.playlistUrl, order, albumForm.composers.split(",").map((name) => name.trim()).filter(Boolean), albumForm.description.trim())
+      : onAddAlbum(albumForm.name, albumForm.playlistUrl, order, albumForm.composers.split(",").map((name) => name.trim()).filter(Boolean), albumForm.description.trim());
     if (saved) setAlbumForm(null);
   }
 
@@ -164,13 +169,23 @@ export default function TracksPage({
 
   return (
     <div className="tracklist-album-groups">
-      {canEdit && (
-        <div className="tracklist-album-create">
-          <button className="button button-primary" type="button" onClick={() => openAlbumEditor()}>
-            <Plus size={15} /> New album
-          </button>
+      <div className="section-heading tracklist-heading">
+        <div>
+          <div className="eyebrow muted-eyebrow">{heading.eyebrow}</div>
+          <h2>{heading.title}</h2>
+          <p>{heading.description}</p>
         </div>
-      )}
+        {canEdit && (
+          <div className="tracklist-create-actions">
+          <button className="button button-primary" type="button" onClick={onAddTrack}>
+            <Plus size={15} /> Add track
+          </button>
+          <button className="button button-primary" type="button" onClick={() => openAlbumEditor()}>
+            <Plus size={15} /> Add album
+          </button>
+          </div>
+        )}
+      </div>
 
       {albums.map((album, albumIndex) => {
         const tracks = groupTracks(album.id);
@@ -201,7 +216,10 @@ export default function TracksPage({
               }}
             >
               <div className="tracklist-album-heading-copy">
-                <h3>{albumTitle(album, albumIndex)}</h3>
+                <div className="tracklist-album-heading-main">
+                  <h3>{albumTitle(album, albumIndex)}</h3>
+                  {album.description?.trim() && <p className="tracklist-album-description">{album.description}</p>}
+                </div>
                 {album.playlistUrl && (
                   <a
                     className="button button-outline tracklist-album-link"
@@ -221,7 +239,7 @@ export default function TracksPage({
                   <button
                     className="icon-button"
                     type="button"
-                    aria-label={`Edit ${album.name}`}
+                    aria-label={`Edit ${albumTitle(album, albumIndex)}`}
                     title="Edit album"
                     draggable={false}
                     onClick={() => openAlbumEditor(album)}
@@ -232,10 +250,10 @@ export default function TracksPage({
                   <button
                     className="icon-button"
                     type="button"
-                    aria-label={`Delete ${album.name}`}
+                    aria-label={`Delete ${albumTitle(album, albumIndex)}`}
                     title="Delete album"
                     draggable={false}
-                    onClick={() => onDeleteAlbum(album.id)}
+                    onClick={() => onDeleteAlbum(album.id, albumTitle(album, albumIndex))}
                     onDragStart={(event) => event.stopPropagation()}
                   >
                     <Trash2 size={15} />
@@ -346,21 +364,23 @@ export default function TracksPage({
       )}
       {albumForm && (
         <div className="modal-backdrop" onClick={() => setAlbumForm(null)}>
-          <form
-            className="modal album-editor-modal"
+          <div
+            className="modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="album-editor-title"
             onClick={(event) => event.stopPropagation()}
-            onSubmit={saveAlbumForm}
           >
             <div className="modal-head">
               <div>
-                <span className="eyebrow">SOUNDTRACK ALBUM</span>
+                <div className="eyebrow muted-eyebrow">SOUNDTRACK ALBUM</div>
                 <h2 id="album-editor-title">{albumForm.id ? "Edit album" : "New album"}</h2>
               </div>
+              <button className="icon-button" type="button" onClick={() => setAlbumForm(null)} aria-label="Close">
+                <X size={20} />
+              </button>
             </div>
-            <div className="modal-form">
+            <form className="modal-form" onSubmit={saveAlbumForm}>
               <label className="field">
                 <span>Album name *</span>
                 <input
@@ -405,6 +425,15 @@ export default function TracksPage({
                   placeholder="Separate names with commas"
                 />
               </label>
+              <label className="field">
+                <span>Description</span>
+                <textarea
+                  value={albumForm.description}
+                  onChange={(event) => setAlbumForm((current) => current ? { ...current, description: event.target.value } : current)}
+                  placeholder="A short description of this album or playlist (optional)"
+                  rows={3}
+                />
+              </label>
               <label className="field album-editor-order">
                 <span>Order in tracklist</span>
                 <input
@@ -416,14 +445,14 @@ export default function TracksPage({
                   onChange={(event) => setAlbumForm((current) => current ? { ...current, order: event.target.value } : current)}
                 />
               </label>
-            </div>
-            <div className="modal-footer">
-              <button className="button button-ghost" type="button" onClick={() => setAlbumForm(null)}>Cancel</button>
-              <button className="button button-primary" type="submit" disabled={!albumForm.name.trim()}>
-                {albumForm.id ? "Save album" : "Create album"}
-              </button>
-            </div>
-          </form>
+              <div className="modal-footer">
+                <button className="button button-ghost" type="button" onClick={() => setAlbumForm(null)}>Cancel</button>
+                <button className="button button-primary" type="submit" disabled={!albumForm.name.trim()}>
+                  {albumForm.id ? "Save album" : "Create album"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

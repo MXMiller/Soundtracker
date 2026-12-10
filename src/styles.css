@@ -1079,6 +1079,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   position: absolute;
   right: 0;
   top: 33px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   background: #fff;
   border: 1px solid #ebe8e2;
   border-radius: 8px;
@@ -1088,12 +1090,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   z-index: 9;
 }
 
-.dropdown-wrap:focus-within .dropdown, .dropdown-wrap:hover .dropdown {
+.dropdown-wrap:focus-within .dropdown {
   display: grid;
 }
 
 .dropdown button {
   display: flex;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   align-items: center;
   gap: 8px;
   background: transparent;
@@ -1284,6 +1289,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .entity-menu .icon-button {
   width: 25px;
   height: 24px;
+  padding: 0;
+}
+
+.hero-menu .dropdown-wrap > .icon-button {
+  padding: 0;
 }
 
 .entity-name {
