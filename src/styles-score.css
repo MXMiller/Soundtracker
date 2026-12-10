@@ -1784,7 +1784,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .track-player-unavailable {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: 8px 12px;
   color: #555;
   font-size: 13px;
