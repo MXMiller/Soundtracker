@@ -18,7 +18,7 @@ On the web app, visitors without an account can browse open and public soundtrac
 
 ### Soundtracks
 
-A soundtrack has a title, one or more composers, an optional description and external listening link, a visibility setting, and an optional custom color. Its contents are organized into four views:
+A soundtrack has a title, one or more composers, an optional description, multiple playlist or album links with embedded players, a visibility setting, and an optional custom color. When a new playlist or album link is added, the owner can import its track list; supported imports add missing tracks with their title, artist/composer, and individual listening link. Its contents are organized into four views:
 
 - **Story view:** Characters, settings, themes, and other story items. Each can have a description, custom color, musical key, instruments, and associations with leitmotifs and tracks. Story items have individual detail pages.
 - **Leitmotifs:** Musical ideas with descriptions, separate optional sheet-music links and MIDI files, associated story items, and references to other leitmotifs. Users can upload a MIDI file up to 1 MB and set its bar count and time signature; the piano-roll visualizer shows bar lines and beat guides. Detail pages show both **References** and **Referenced by**.
@@ -75,9 +75,12 @@ The deployed website uses Supabase Auth and PostgreSQL. The browser stores each 
 
 The repository's [`soundtracker-schema.sql`](soundtracker-schema.sql) is a normalized relational reference model. It is **not** the schema used by the current website, which stores the soundtrack contents in JSONB. The ERD below illustrates that normalized reference model, not the deployed document tables.
 
+Playlist import uses the `import-playlist` Supabase Edge Function. Deploy it with `supabase functions deploy import-playlist`. Add secrets in the Supabase dashboard or with `supabase secrets set`: Spotify import requires `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`; YouTube playlist import requires `YOUTUBE_DATA_API_KEY`. Apple Music album import uses the public iTunes lookup endpoint and does not need a secret. Imports currently support Spotify albums/playlists, YouTube playlists, and Apple Music albums. Other services still work as embedded players when supported, but their track lists cannot be imported yet.
+
 The repository does not currently include a complete first-time database setup script. It does include:
 
 - [`supabase/functions/delete-account/index.ts`](supabase/functions/delete-account/index.ts), the Supabase Edge Function that verifies the signed-in user, removes their app data and owned soundtracks, then deletes their Auth account. The function runs on Deno and uses a server-only Supabase key.
+- [`supabase/functions/import-playlist/index.ts`](supabase/functions/import-playlist/index.ts), the Supabase Edge Function that reads supported public playlist/album track lists from their provider APIs.
 - [`supabase/migrations/20261207203000_grant_service_role_account_cleanup_permissions.sql`](supabase/migrations/20261207203000_grant_service_role_account_cleanup_permissions.sql), the database permissions migration required by the deletion function.
 
 Authentication email confirmation and password recovery depend on Supabase Auth email templates, redirect URL settings, and a working SMTP configuration.
@@ -100,5 +103,6 @@ Authentication email confirmation and password recovery depend on Supabase Auth 
 - More database storage and support for profile pictures or soundtrack cover art. 
 - Optional embedded players for external music links. 
 - Comment section for open soundtracks. 
-- A way to approve or reject changes to an open soundtrack?
+- A way to approve or reject changes to open soundtracks, maybe semi-open soundtracks?
+- Custom instruments/soundfonts for midi playback. 
 - Make a human-made version. 

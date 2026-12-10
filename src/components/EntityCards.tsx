@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type {
   Leitmotif,
   Soundtrack,
@@ -23,6 +23,7 @@ import { contrastingInk, contrastingStaffLine, getStoryItemIcon } from "../utils
 import { niceDate } from "../utils";
 import { Fragment } from "react";
 import { MidiBannerPreview } from "./MidiVisualizer";
+import TrackPlayer from "./TrackPlayer";
 type Entity = SoundtrackEntity;
 type Page = ViewPage;
 
@@ -411,7 +412,9 @@ export function TrackCard({
   isDragging?: boolean;
   isDropTarget?: boolean;
 }) {
+  const [playerOpen, setPlayerOpen] = useState(false);
   const descriptionPreview = firstDescriptionLine(item.description);
+  const listeningUrl = item.listeningUrl?.trim() || "";
   const features = item.motifAppearances
     .map((appearance) =>
       active.leitmotifs.find((motif) => motif.id === appearance.leitmotifId),
@@ -420,9 +423,9 @@ export function TrackCard({
 
   return (
     <article
-      className={`track-row${isDragging ? " is-dragging" : ""}${isDropTarget ? " is-drop-target" : ""}`}
+      className={`track-row${isDragging ? " is-dragging" : ""}${isDropTarget ? " is-drop-target" : ""}${playerOpen ? " has-track-player" : ""}`}
       onClick={onOpen}
-      draggable={canEdit}
+      draggable={canEdit && !playerOpen}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -432,10 +435,15 @@ export function TrackCard({
         {item.trackNumber ? String(item.trackNumber).padStart(2, "0") : "—"}
       </div>
       <button
-        className="track-play"
+        className={`track-play${playerOpen ? " is-open" : ""}`}
+        type="button"
+        disabled={!listeningUrl}
+        aria-label={playerOpen ? `Close audio player for ${item.name}` : `Play ${item.name}`}
+        aria-expanded={playerOpen}
+        title={listeningUrl ? (playerOpen ? "Close audio player" : "Play track") : "No listening link"}
         onClick={(event) => {
           event.stopPropagation();
-          onOpen();
+          if (listeningUrl) setPlayerOpen((open) => !open);
         }}
       >
         <AudioLines size={18} />
@@ -481,6 +489,11 @@ export function TrackCard({
       {canEdit && (
         <div className="track-row-actions">
           <EntityMenu itemType="track" onEdit={onEdit} onDelete={onDelete} />
+        </div>
+      )}
+      {playerOpen && listeningUrl && (
+        <div className="track-row-player" onClick={(event) => event.stopPropagation()}>
+          <TrackPlayer url={listeningUrl} autoPlay />
         </div>
       )}
     </article>

@@ -37,6 +37,7 @@ import type {
   ViewPage,
 } from "./types";
 import AppPageRouter from "./pages/AppPageRouter";
+import { getMidiInitialTempoBpm } from "./components/MidiVisualizer";
 import {
   getTrackMotifAppearances,
   normalizeStoryItemTypes,
@@ -87,6 +88,16 @@ const OFFLINE_USER_ID = "offline-local-user";
 const OFFLINE_STORAGE_KEY = "soundtracker-offline-workspace-v1";
 const configuredAppUrl = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
 const appRedirectUrl = () => configuredAppUrl || window.location.origin;
+const normalizeListeningUrl = (url: string) => {
+  try {
+    const parsed = new URL(url.trim());
+    parsed.hash = "";
+    parsed.hostname = parsed.hostname.toLowerCase();
+    return parsed.toString().replace(/\/$/, "");
+  } catch {
+    return url.trim().toLowerCase();
+  }
+};
 type OfflineWindow = Window & {
   __SOUNDTRACKER_OFFLINE_BOOTSTRAP__?: OfflineWorkspace;
 };
@@ -812,13 +823,14 @@ function App() {
         composers: values.composers || [],
         description: values.description || "",
         listeningUrl: values.listeningUrl || "",
+        playlistLinks: values.playlistLinks || [],
         visibility: offlineMode ? "private" : values.visibility || "private",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         collaborators: {},
         storyItems: [],
         leitmotifs: [],
-        tracks: [],
+        tracks: values.tracks || [],
       };
       setSoundtracks((all) => [...all, item]);
       setAboutOpen(false);
@@ -1699,6 +1711,7 @@ function App() {
             setEntitySoundtrackId(null);
           }}
           onSaveSoundtrack={saveSoundtrack}
+          canImportPlaylistTracks={Boolean(session) && !offlineMode}
           onSaveEntity={saveEntity}
           profiles={profiles.filter((profile) => profile.id !== currentUser.id)}
           onImport={onImportFile}
@@ -1906,6 +1919,7 @@ function ModalView({
   active,
   onClose,
   onSaveSoundtrack,
+  canImportPlaylistTracks,
   onSaveEntity,
   onShare,
   profiles,
@@ -1915,6 +1929,7 @@ function ModalView({
   active: Soundtrack | null;
   onClose: () => void;
   onSaveSoundtrack: (values: Partial<Soundtrack>) => void;
+  canImportPlaylistTracks: boolean;
   onSaveEntity: (
     kind: "story" | "motif" | "track",
     value: Record<string, unknown>,
@@ -1938,9 +1953,16 @@ function ModalView({
   const [description, setDescription] = useState(
     soundtrackEditing?.description || "",
   );
-  const [listeningUrl, setListeningUrl] = useState(
-    soundtrackEditing?.listeningUrl || "",
-  );
+  const [playlistLinks, setPlaylistLinks] = useState<string[]>(() => {
+    const savedLinks = soundtrackEditing?.playlistLinks?.filter(Boolean) || [];
+    return savedLinks.length
+      ? savedLinks
+      : soundtrackEditing?.listeningUrl
+        ? [soundtrackEditing.listeningUrl]
+        : [""];
+  });
+  const [pendingPlaylistImport, setPendingPlaylistImport] = useState<string[]>([]);
+  const [importingPlaylistTracks, setImportingPlaylistTracks] = useState(false);
   const [visibility, setVisibility] = useState<Visibility>(
     soundtrackEditing?.visibility || "private",
   );
@@ -1979,6 +2001,11 @@ function ModalView({
   const [midiFileName, setMidiFileName] = useState(
     editing && "derivedFromIds" in editing ? editing.midiFileName || "" : "",
   );
+  const [midiTempoBpm, setMidiTempoBpm] = useState(
+    editing && "derivedFromIds" in editing && Number.isFinite(editing.midiTempoBpm)
+      ? String(editing.midiTempoBpm)
+      : "120",
+  );
   const [midiBarCount, setMidiBarCount] = useState(
     editing && "derivedFromIds" in editing
       ? String(editing.midiBarCount ?? 4)
@@ -1994,6 +2021,30 @@ function ModalView({
       ? String(editing.midiTimeDenominator ?? 4)
       : "4",
   );
+  useEffect(() => {
+    if (
+      modal !== "motif" ||
+      !editing ||
+      !("derivedFromIds" in editing) ||
+      Number.isFinite(editing.midiTempoBpm) ||
+      !editing.midiUrl
+    ) return;
+
+    const controller = new AbortController();
+    void fetch(editing.midiUrl, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not read MIDI tempo");
+        return response.arrayBuffer();
+      })
+      .then(getMidiInitialTempoBpm)
+      .then((tempo) => {
+        if (!controller.signal.aborted) setMidiTempoBpm(String(tempo));
+      })
+      .catch(() => {
+        // Keep the default tempo when an older MIDI source cannot be read.
+      });
+    return () => controller.abort();
+  }, [modal, editing]);
   const nextTrackNumber = (active?.tracks.length || 0) + 1;
   const [trackNumber, setTrackNumber] = useState(
     editing && "trackNumber" in editing
@@ -2091,6 +2142,81 @@ function ModalView({
     color,
     names,
   }));
+  const saveSoundtrackForm = (tracks: Track[] = soundtrackEditing?.tracks || []) => {
+    const savedLinks = playlistLinks.map((link) => link.trim()).filter(Boolean);
+    onSaveSoundtrack({
+      name: name.trim(),
+      nameColor: nameColor || undefined,
+      composers: composers
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean),
+      description,
+      listeningUrl: savedLinks[0] || "",
+      playlistLinks: savedLinks,
+      tracks,
+      visibility,
+    });
+  };
+  const importPlaylistTracks = async () => {
+    if (!canImportPlaylistTracks) {
+      setError("Playlist track import needs an online, signed-in session.");
+      return;
+    }
+    setImportingPlaylistTracks(true);
+    setError("");
+    const imported: Track[] = [...(soundtrackEditing?.tracks || [])];
+    try {
+      for (const url of pendingPlaylistImport) {
+        const { data, error: importError } = await supabase.functions.invoke(
+          "import-playlist",
+          { body: { url } },
+        );
+        if (importError) {
+          let message = importError.message;
+          const response = (importError as Error & { context?: Response }).context;
+          if (response instanceof Response) {
+            try {
+              const body = await response.clone().json();
+              if (typeof body?.error === "string") message = body.error;
+            } catch {
+              // Keep the function client's message if its response is not JSON.
+            }
+          }
+          throw new Error(message);
+        }
+        if (data?.error) throw new Error(data.error);
+        const existingUrls = new Set(imported.map((track) => normalizeListeningUrl(track.listeningUrl)));
+        const existingNames = new Set(imported.map((track) => `${track.name.trim().toLowerCase()}|${track.composers.map((x) => x.trim().toLowerCase()).sort().join(",")}`));
+        for (const item of (data?.tracks || []) as Array<{ name: string; composers: string[]; listeningUrl: string }>) {
+          const uniqueUrl = normalizeListeningUrl(item.listeningUrl);
+          const uniqueName = `${item.name.trim().toLowerCase()}|${item.composers.map((x) => x.trim().toLowerCase()).sort().join(",")}`;
+          if ((uniqueUrl && existingUrls.has(uniqueUrl)) || existingNames.has(uniqueName)) continue;
+          existingUrls.add(uniqueUrl);
+          existingNames.add(uniqueName);
+          const nextTrackNumber = Math.max(
+            imported.length,
+            imported.reduce((highest, track) => Math.max(highest, track.trackNumber || 0), 0),
+          ) + 1;
+          imported.push({
+            id: uid(),
+            name: item.name,
+            composers: item.composers,
+            description: "",
+            trackNumber: nextTrackNumber,
+            listeningUrl: item.listeningUrl,
+            motifAppearances: [],
+          });
+        }
+      }
+      setPendingPlaylistImport([]);
+      saveSoundtrackForm(imported);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not import tracks from that playlist.");
+    } finally {
+      setImportingPlaylistTracks(false);
+    }
+  };
   const handleMidiFile = (file?: File) => {
     if (!file) return;
     setMidiUploadError("");
@@ -2104,9 +2230,16 @@ function ModalView({
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       if (typeof reader.result !== "string" || !reader.result.startsWith("data:")) {
         setError("Could not read that MIDI file.");
+        return;
+      }
+      try {
+        const midiTempo = getMidiInitialTempoBpm(await file.arrayBuffer());
+        setMidiTempoBpm(String(midiTempo));
+      } catch {
+        setError("Could not read the tempo from that MIDI file.");
         return;
       }
       setMidiUrl(reader.result);
@@ -2124,17 +2257,19 @@ function ModalView({
         setError("Give your soundtrack a name first.");
         return;
       }
-      onSaveSoundtrack({
-        name: name.trim(),
-        nameColor: nameColor || undefined,
-        composers: composers
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean),
-        description,
-        listeningUrl,
-        visibility,
-      });
+      const savedLinks = playlistLinks.map((link) => link.trim()).filter(Boolean);
+      const previouslySavedLinks = soundtrackEditing?.playlistLinks?.length
+        ? soundtrackEditing.playlistLinks
+        : soundtrackEditing?.listeningUrl
+          ? [soundtrackEditing.listeningUrl]
+          : [];
+      const savedLinkSet = new Set(previouslySavedLinks.map(normalizeListeningUrl));
+      const newLinks = savedLinks.filter((link) => !savedLinkSet.has(normalizeListeningUrl(link)));
+      if (newLinks.length) {
+        setPendingPlaylistImport(newLinks);
+        return;
+      }
+      saveSoundtrackForm();
       return;
     }
     if (modal === "share") {
@@ -2169,6 +2304,11 @@ function ModalView({
       const barCount = Number(midiBarCount);
       const beatsPerBar = Number(midiTimeNumerator);
       const beatUnit = Number(midiTimeDenominator);
+      const tempo = Number(midiTempoBpm);
+      if (!Number.isFinite(tempo) || tempo <= 0) {
+        setError("Enter a playback tempo greater than 0 BPM.");
+        return;
+      }
       if (!Number.isInteger(barCount) || barCount < 1 || barCount > 128) {
         setError("Enter a number of bars from 1 to 128.");
         return;
@@ -2210,6 +2350,7 @@ function ModalView({
         sheetMusicUrl,
         midiUrl,
         midiFileName,
+        midiTempoBpm: Number(midiTempoBpm),
         midiBarCount: Number(midiBarCount),
         midiTimeNumerator: Number(midiTimeNumerator),
         midiTimeDenominator: Number(midiTimeDenominator),
@@ -2314,13 +2455,32 @@ function ModalView({
                   rows={4}
                 />
               </Field>
-              <Field label="Listening link">
-                <input
-                  type="url"
-                  value={listeningUrl}
-                  onChange={(e) => setListeningUrl(e.target.value)}
-                  placeholder="https://…"
-                />
+              <Field label="Playlist / album links">
+                <div className="playlist-link-list">
+                  {playlistLinks.map((link, index) => (
+                    <div className="playlist-link-row" key={`playlist-link-${index}`}>
+                      <input
+                        type="url"
+                        value={link}
+                        onChange={(event) => setPlaylistLinks((all) => all.map((item, itemIndex) => itemIndex === index ? event.target.value : item))}
+                        placeholder="https://open.spotify.com/album/…"
+                      />
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Remove playlist or album link ${index + 1}`}
+                        title="Remove link"
+                        onClick={() => setPlaylistLinks((all) => all.filter((_, itemIndex) => itemIndex !== index))}
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button type="button" className="button button-ghost playlist-add-link" onClick={() => setPlaylistLinks((all) => [...all, ""])}>
+                  <Plus size={15} /> Add another link
+                </button>
+                <p className="field-note">Add playlist or album links from your music services. New links can be used to fill the track list.</p>
               </Field>
               <Field label="Visibility">
                 <select
@@ -2508,6 +2668,15 @@ function ModalView({
                 )}
               </Field>
               <div className="form-row midi-rhythm-fields">
+                <Field label="Default playback tempo (BPM)">
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.1"
+                    value={midiTempoBpm}
+                    onChange={(event) => setMidiTempoBpm(event.target.value)}
+                  />
+                </Field>
                 <Field label="Number of bars">
                   <input
                     type="number"
@@ -2616,6 +2785,14 @@ function ModalView({
               <Field label="Name color">
                 <ColorPicker value={nameColor || "#222222"} onChange={setNameColor} usedColors={usedColors} />
               </Field>
+              <Field label="Listening link">
+                <input
+                  type="url"
+                  value={trackLink}
+                  onChange={(e) => setTrackLink(e.target.value)}
+                  placeholder="https://…"
+                />
+              </Field>
               <div className="form-row">
                 <Field label="Track number">
                   <input
@@ -2654,14 +2831,6 @@ function ModalView({
                   onChange={(e) => setEntityDescription(e.target.value)}
                   placeholder={defaultEntityDescription}
                   rows={3}
-                />
-              </Field>
-              <Field label="Listening link">
-                <input
-                  type="url"
-                  value={trackLink}
-                  onChange={(e) => setTrackLink(e.target.value)}
-                  placeholder="https://…"
                 />
               </Field>
               <Field label="Leitmotifs in this track">
@@ -2774,8 +2943,35 @@ function ModalView({
               </p>
             </>
           )}
+          {pendingPlaylistImport.length > 0 && modal === "soundtrack" && (
+            <div className="playlist-import-prompt" role="group" aria-label="Import playlist tracks">
+              <strong>Import the track list?</strong>
+              <p>Soundtracker can add tracks from the new playlist or album links. Existing tracks are skipped.</p>
+              <div className="playlist-import-actions">
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  disabled={importingPlaylistTracks}
+                  onClick={() => {
+                    setPendingPlaylistImport([]);
+                    saveSoundtrackForm();
+                  }}
+                >
+                  Save without importing
+                </button>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={importingPlaylistTracks}
+                  onClick={() => void importPlaylistTracks()}
+                >
+                  {importingPlaylistTracks ? "Importing tracks…" : "Import tracks and save"}
+                </button>
+              </div>
+            </div>
+          )}
           {error && <p className="form-error">{error}</p>}
-          <div className="modal-footer">
+          {pendingPlaylistImport.length === 0 && <div className="modal-footer">
             <button
               type="button"
               className="button button-ghost"
@@ -2795,7 +2991,7 @@ function ModalView({
                       : "Create page"}{" "}
               <ArrowRight size={15} />
             </button>
-          </div>
+          </div>}
         </form>
       </div>
     </div>

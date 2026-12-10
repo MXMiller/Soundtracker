@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 
 type MidiNote = {
   pitch: number;
   startSeconds: number;
   endSeconds: number;
+  startBeat: number;
+  endBeat: number;
 };
 
 type ParsedMidi = {
   notes: MidiNote[];
   durationSeconds: number;
   trackCount: number;
+  initialTempoBpm: number;
 };
 
 type TempoChange = { tick: number; microsecondsPerQuarter: number };
@@ -136,6 +140,9 @@ function parseMidi(buffer: ArrayBuffer): ParsedMidi {
   if (!rawNotes.length) throw new Error("No playable notes were found in this MIDI file.");
 
   const tempos = tempoChanges.sort((first, second) => first.tick - second.tick);
+  const temposAtStart = tempos.filter((change) => change.tick === 0);
+  const tempoAtStart = temposAtStart[temposAtStart.length - 1] || tempos[0];
+  const initialTempoBpm = Math.round((60_000_000 / tempoAtStart.microsecondsPerQuarter) * 100) / 100;
   const tickToSeconds = (targetTick: number) => {
     let seconds = 0;
     let previousTick = 0;
@@ -156,13 +163,20 @@ function parseMidi(buffer: ArrayBuffer): ParsedMidi {
     pitch: note.pitch,
     startSeconds: tickToSeconds(note.startTick),
     endSeconds: tickToSeconds(note.endTick),
+    startBeat: note.startTick / ticksPerQuarter,
+    endBeat: note.endTick / ticksPerQuarter,
   }));
 
   return {
     notes,
     durationSeconds: notes.reduce((maximum, note) => Math.max(maximum, note.endSeconds), 0),
     trackCount,
+    initialTempoBpm,
   };
+}
+
+export function getMidiInitialTempoBpm(buffer: ArrayBuffer): number {
+  return parseMidi(buffer).initialTempoBpm;
 }
 
 function formatTime(seconds: number) {
@@ -271,22 +285,129 @@ export default function MidiVisualizer({
   noteColor,
   barCount,
   beatsPerBar,
+  defaultTempoBpm,
 }: {
   url: string;
   fileName?: string;
   noteColor: string;
   barCount: number;
   beatsPerBar: number;
+  defaultTempoBpm?: number;
 }) {
   const [midi, setMidi] = useState<ParsedMidi | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [tempo, setTempo] = useState("120");
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackError, setPlaybackError] = useState("");
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioNodesRef = useRef<OscillatorNode[]>([]);
+  const completionTimerRef = useRef<number | null>(null);
+  const playbackEndRef = useRef(0);
+  const pausedRef = useRef(false);
+
+  function stopPlayback() {
+    if (completionTimerRef.current !== null) {
+      window.clearInterval(completionTimerRef.current);
+      completionTimerRef.current = null;
+    }
+    for (const oscillator of audioNodesRef.current) {
+      try {
+        oscillator.stop();
+      } catch {
+        // The note may already have ended.
+      }
+    }
+    audioNodesRef.current = [];
+    const context = audioContextRef.current;
+    audioContextRef.current = null;
+    if (context && context.state !== "closed") void context.close();
+    pausedRef.current = false;
+    setIsPlaying(false);
+  }
+
+  useEffect(() => () => {
+    if (completionTimerRef.current !== null) window.clearInterval(completionTimerRef.current);
+    for (const oscillator of audioNodesRef.current) {
+      try {
+        oscillator.stop();
+      } catch {
+        // The note may already have ended.
+      }
+    }
+    if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+      void audioContextRef.current.close();
+    }
+  }, []);
+
+  async function togglePlayback() {
+    if (!midi || loading || error) return;
+    setPlaybackError("");
+
+    if (audioContextRef.current && pausedRef.current) {
+      await audioContextRef.current.resume();
+      pausedRef.current = false;
+      setIsPlaying(true);
+      return;
+    }
+    if (audioContextRef.current) {
+      await audioContextRef.current.suspend();
+      pausedRef.current = true;
+      setIsPlaying(false);
+      return;
+    }
+
+    try {
+      const context = new AudioContext();
+      audioContextRef.current = context;
+      await context.resume();
+      const partials = new Float32Array([0, 1, 0.42, 0.2, 0.1, 0.045]);
+      const phases = new Float32Array(partials.length);
+      const pianoWave = context.createPeriodicWave(phases, partials);
+      const selectedTempo = Number(tempo);
+      const playbackTempo = Number.isFinite(selectedTempo) && selectedTempo > 0 ? selectedTempo : 120;
+      setTempo(String(playbackTempo));
+      const beatSeconds = 60 / playbackTempo;
+      const startAt = context.currentTime + 0.04;
+      const endBeat = midi.notes.reduce((maximum, note) => Math.max(maximum, note.endBeat), 0);
+
+      for (const note of midi.notes) {
+        const noteStart = startAt + note.startBeat * beatSeconds;
+        const noteEnd = noteStart + Math.max((note.endBeat - note.startBeat) * beatSeconds, 0.08);
+        const oscillator = context.createOscillator();
+        const envelope = context.createGain();
+        oscillator.setPeriodicWave(pianoWave);
+        oscillator.frequency.setValueAtTime(440 * 2 ** ((note.pitch - 69) / 12), noteStart);
+        envelope.gain.setValueAtTime(0.0001, noteStart);
+        envelope.gain.exponentialRampToValueAtTime(0.18, noteStart + 0.008);
+        envelope.gain.exponentialRampToValueAtTime(0.045, Math.min(noteStart + 0.06, noteEnd - 0.01));
+        envelope.gain.setValueAtTime(0.045, noteEnd - 0.01);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
+        oscillator.connect(envelope);
+        envelope.connect(context.destination);
+        oscillator.start(noteStart);
+        oscillator.stop(noteEnd + 0.02);
+        audioNodesRef.current.push(oscillator);
+      }
+
+      playbackEndRef.current = startAt + endBeat * beatSeconds + 0.1;
+      setIsPlaying(true);
+      completionTimerRef.current = window.setInterval(() => {
+        if (context.currentTime >= playbackEndRef.current) stopPlayback();
+      }, 100);
+    } catch {
+      stopPlayback();
+      setPlaybackError("Could not start MIDI playback in this browser.");
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
+    stopPlayback();
     setMidi(null);
     setError("");
     setLoading(true);
+    setTempo("120");
 
     void (async () => {
       try {
@@ -300,7 +421,13 @@ export default function MidiVisualizer({
         }
         const response = await fetch(parsedUrl, { signal: controller.signal });
         if (!response.ok) throw new Error(`The MIDI link returned HTTP ${response.status}.`);
-        setMidi(parseMidi(await response.arrayBuffer()));
+        const parsed = parseMidi(await response.arrayBuffer());
+        setMidi(parsed);
+        setTempo(String(
+          Number.isFinite(defaultTempoBpm) && defaultTempoBpm! > 0
+            ? defaultTempoBpm
+            : parsed.initialTempoBpm,
+        ));
       } catch (loadError) {
         if (controller.signal.aborted) return;
         const message = loadError instanceof Error ? loadError.message : "";
@@ -315,7 +442,7 @@ export default function MidiVisualizer({
     })();
 
     return () => controller.abort();
-  }, [url]);
+  }, [url, defaultTempoBpm]);
 
   const chart = useMemo(() => {
     if (!midi) return null;
@@ -349,6 +476,38 @@ export default function MidiVisualizer({
       {loading && <p className="midi-visualizer-status">Loading MIDI file…</p>}
       {error && <p className="midi-visualizer-error" role="status">{error}</p>}
       {chart && midi && (
+        <>
+        <div className="midi-playback-controls">
+          <button
+            className="button button-outline midi-playback-button"
+            type="button"
+            onClick={() => void togglePlayback()}
+            aria-label={isPlaying ? "Pause MIDI playback" : "Play MIDI playback"}
+          >
+            {isPlaying ? <Pause size={16} /> : <Play size={16} />}
+            {isPlaying ? "Pause" : "Play"}
+          </button>
+          <label className="midi-tempo-control">
+            <span>Tempo</span>
+            <input
+              type="number"
+              min="1"
+              step="0.1"
+              value={tempo}
+              onChange={(event) => {
+                stopPlayback();
+                setTempo(event.target.value);
+              }}
+              onBlur={() => {
+                const value = Number(tempo);
+                setTempo(String(Number.isFinite(value) && value > 0 ? value : 120));
+              }}
+              aria-label="MIDI playback tempo in beats per minute"
+            />
+            <span>BPM</span>
+          </label>
+        </div>
+        {playbackError && <p className="midi-visualizer-error" role="status">{playbackError}</p>}
         <div className="midi-piano-roll-scroll">
           <svg
             className="midi-piano-roll"
@@ -420,6 +579,7 @@ export default function MidiVisualizer({
             })}
           </svg>
         </div>
+        </>
       )}
       {midi && midi.notes.length > 3000 && (
         <p className="midi-visualizer-status">Showing the first 3,000 notes to keep the visualization responsive.</p>

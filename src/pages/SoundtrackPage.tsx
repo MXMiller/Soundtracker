@@ -3,7 +3,6 @@ import {
   AudioLines,
   BookOpen,
   Clock3,
-  ExternalLink,
   FileDown,
   Heart,
   MoreHorizontal,
@@ -20,6 +19,7 @@ import StoryItemsPage from "./StoryItemsPage";
 import LeitmotifsPage from "./LeitmotifsPage";
 import TracksPage from "./TracksPage";
 import WhiteboardPage from "./WhiteboardPage";
+import TrackPlayer from "../components/TrackPlayer";
 
 interface SoundtrackPageProps {
   soundtrack: Soundtrack;
@@ -106,6 +106,12 @@ export default function SoundtrackPage({
   onSetBoardEdgeLabel,
 }: SoundtrackPageProps) {
   const heading = sectionHeading[section];
+  const savedPlaylistLinks = (soundtrack.playlistLinks || []).filter(Boolean);
+  const playlistLinks = savedPlaylistLinks.length
+    ? savedPlaylistLinks
+    : soundtrack.listeningUrl
+      ? [soundtrack.listeningUrl]
+      : [];
 
   return (
     <div className="content soundtrack-page">
@@ -128,7 +134,7 @@ export default function SoundtrackPage({
           <div className="orb orb-two" />
           <div className="hero-lines" />
         </div>
-        <div className={`hero-info${!soundtrack.description.trim() && soundtrack.listeningUrl ? " no-description-with-listening-link" : ""}${!soundtrack.description.trim() && !soundtrack.listeningUrl ? " no-description-no-listening-link" : ""}`}>
+        <div className={`hero-info${!soundtrack.description.trim() && playlistLinks.length ? " no-description-with-listening-link" : ""}${!soundtrack.description.trim() && !playlistLinks.length ? " no-description-no-listening-link" : ""}`}>
           <div className="eyebrow">
             <span className={`visibility-dot ${soundtrack.visibility}`} />
             {soundtrack.visibility} soundtrack{" "}
@@ -140,17 +146,6 @@ export default function SoundtrackPage({
               ? `By ${soundtrack.composers.join(", ")}`
               : "Composer not listed"}
           </div>
-          {soundtrack.listeningUrl && (
-            <a
-              className="external-resource"
-              href={soundtrack.listeningUrl}
-              title={soundtrack.listeningUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink size={15} /> Open listening link
-            </a>
-          )}
           {soundtrack.description.trim() && <p>{soundtrack.description}</p>}
           <div className="hero-meta">
             <span>
@@ -166,6 +161,13 @@ export default function SoundtrackPage({
               <AudioLines size={14} /> {soundtrack.tracks.length} tracks
             </span>
           </div>
+          {playlistLinks.length > 0 && (
+            <div className="soundtrack-playlist-players" aria-label="Soundtrack playlist and album players">
+              {playlistLinks.map((url, index) => (
+                <TrackPlayer key={`${url}-${index}`} url={url} />
+              ))}
+            </div>
+          )}
         </div>
         <div className="hero-menu">
           <button

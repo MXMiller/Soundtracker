@@ -8,8 +8,9 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import MidiVisualizer from "../components/MidiVisualizer";
+import TrackPlayer from "../components/TrackPlayer";
 import type {
   Soundtrack,
   SoundtrackEntity,
@@ -27,6 +28,93 @@ import {
 } from "../utils";
 type Entity = SoundtrackEntity;
 type Section = SoundtrackSection;
+
+function timestampSeconds(timestamp: string): number | null {
+  const parts = timestamp.split(":").map(Number);
+  if (parts.length === 2 && parts.every(Number.isFinite) && parts[1] < 60) {
+    return parts[0] * 60 + parts[1];
+  }
+  if (parts.length === 3 && parts.every(Number.isFinite) && parts[1] < 60 && parts[2] < 60) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  return null;
+}
+
+function getTimestampLink(mediaUrl: string, seconds: number): string | null {
+  try {
+    const url = new URL(mediaUrl);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    const host = url.hostname.toLowerCase();
+
+    if (host === "youtu.be" || host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")) {
+      const isEmbedUrl = host.includes("youtube-nocookie.com") || url.pathname.split("/").includes("embed");
+      url.searchParams.delete("t");
+      url.searchParams.set(isEmbedUrl ? "start" : "t", String(seconds));
+    } else if (host === "soundcloud.com" || host.endsWith(".soundcloud.com")) {
+      if (host === "w.soundcloud.com" && url.searchParams.has("url")) {
+        const soundUrl = new URL(url.searchParams.get("url") || "");
+        soundUrl.hash = `t=${seconds}s`;
+        return soundUrl.toString();
+      }
+      url.hash = `t=${seconds}s`;
+    } else if (/\.(mp3|m4a|mp4|ogg|oga|wav|aac|opus|flac)$/i.test(url.pathname)) {
+      url.hash = `t=${seconds}`;
+    } else {
+      // Spotify supports timestamp links for episodes; other providers may ignore
+      // this parameter but still open the linked track.
+      url.searchParams.set("t", String(seconds));
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function renderTrackTimestampText(text: string, mediaUrl: string): ReactNode {
+  const exactTimestamp = text.trim();
+  const exactSeconds = timestampSeconds(exactTimestamp);
+  if (exactSeconds !== null) {
+    const link = getTimestampLink(mediaUrl, exactSeconds);
+    return link ? (
+      <a
+        className="track-appearance-time-link"
+        href={link}
+        target="_blank"
+        rel="noreferrer"
+        title={`Open track at ${exactTimestamp}`}
+      >
+        {text}
+      </a>
+    ) : text;
+  }
+
+  const timestampPattern = /\b(?:\d+:)?\d{1,3}:\d{2}\b/g;
+  const segments: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = timestampPattern.exec(text))) {
+    const seconds = timestampSeconds(match[0]);
+    if (seconds === null) continue;
+    if (match.index > lastIndex) segments.push(text.slice(lastIndex, match.index));
+    const link = getTimestampLink(mediaUrl, seconds);
+    segments.push(link ? (
+      <a
+        className="track-appearance-time-link"
+        href={link}
+        key={`${match.index}-${match[0]}`}
+        target="_blank"
+        rel="noreferrer"
+        title={`Open track at ${match[0]}`}
+      >
+        {match[0]}
+      </a>
+    ) : match[0]);
+    lastIndex = match.index + match[0].length;
+  }
+  if (!segments.length) return text;
+  if (lastIndex < text.length) segments.push(text.slice(lastIndex));
+  return segments;
+}
 
 export function EntityDetailContent({
   entity,
@@ -105,6 +193,9 @@ export function EntityDetailContent({
     ? (entity as Leitmotif).sheetMusicUrl || (entity as Leitmotif).notationUrl || ""
     : "";
   const midiUrl = isMotif ? (entity as Leitmotif).midiUrl || "" : "";
+  const trackListeningUrl = !isStory && !isMotif
+    ? (entity as Track).listeningUrl?.trim() || ""
+    : "";
   const entityAccent = isStory || isMotif
     ? entity.nameColor || "#292929"
     : active.nameColor || "#292929";
@@ -199,17 +290,6 @@ export function EntityDetailContent({
                     <InfoBlock label="Key" value={(entity as Track).musicalKey || ""} />
                   )}
                 </div>
-                {(entity as Track).listeningUrl && (
-                  <a
-                    className="external-resource"
-                    href={(entity as Track).listeningUrl}
-                    title={(entity as Track).listeningUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <ExternalLink size={15} /> Open listening link
-                  </a>
-                )}
               </>
             )}
           </div>
@@ -296,6 +376,13 @@ export function EntityDetailContent({
                       (item) => item.id === association.leitmotifId,
                     );
                     if (!motif) return null;
+                    const appearanceDescriptions = getTrackMotifAppearances(association)
+                      .map((appearance) => ({
+                        id: appearance.id,
+                        appearanceInTrack: appearance.appearanceInTrack,
+                        appearanceInStory: appearance.appearanceInStory,
+                      }))
+                      .filter((appearance) => appearance.appearanceInTrack || appearance.appearanceInStory);
 
                     return (
                       <div
@@ -312,6 +399,8 @@ export function EntityDetailContent({
                             <span style={{ color: motif.nameColor }}>{motif.name}</span>
                             <ArrowRight size={13} />
                           </button>
+                        </div>
+                        <div className="track-connection-appearances">
                           {canEdit && onEditTrackMotif && (
                             <button
                               className="appearance-edit-button"
@@ -322,24 +411,30 @@ export function EntityDetailContent({
                               <Pencil size={13} />
                             </button>
                           )}
-                        </div>
-                        <div className="track-connection-appearances">
-                          {getTrackMotifAppearances(association).map((appearance) => {
-                            const description = [
-                              appearance.appearanceInTrack,
-                              appearance.appearanceInStory,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ");
-                            return description ? (
-                              <p
-                                className="track-connection-description"
-                                key={appearance.id}
-                              >
-                                {description}
+                          {!(canEdit && onEditTrackMotif) && (
+                            <span className="appearance-edit-spacer" aria-hidden="true" />
+                          )}
+                          <div className="track-connection-appearance-list">
+                            {appearanceDescriptions.length ? (
+                              appearanceDescriptions.map((appearance) => (
+                                <p
+                                  className="track-connection-description"
+                                  key={appearance.id}
+                                >
+                                  {appearance.appearanceInTrack && renderTrackTimestampText(
+                                    appearance.appearanceInTrack,
+                                    (entity as Track).listeningUrl,
+                                  )}
+                                  {appearance.appearanceInTrack && appearance.appearanceInStory && " · "}
+                                  {appearance.appearanceInStory}
+                                </p>
+                              ))
+                            ) : (
+                              <p className="track-connection-description track-connection-placeholder">
+                                Edit appearances
                               </p>
-                            ) : null;
-                          })}
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -358,6 +453,9 @@ export function EntityDetailContent({
             />
           </div>
         )}
+        {trackListeningUrl && (
+          <TrackPlayer url={trackListeningUrl} />
+        )}
         {midiUrl && (
           <MidiVisualizer
             url={midiUrl}
@@ -365,6 +463,7 @@ export function EntityDetailContent({
             noteColor={(entity as Leitmotif).nameColor || "#292929"}
             barCount={(entity as Leitmotif).midiBarCount || 4}
             beatsPerBar={(entity as Leitmotif).midiTimeNumerator || 4}
+            defaultTempoBpm={(entity as Leitmotif).midiTempoBpm}
           />
         )}
       </div>

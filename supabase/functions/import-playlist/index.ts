@@ -1,0 +1,154 @@
+// Keep this Edge Function's Deno globals typed when the app's TypeScript
+// project opens the file without loading Deno's language-server definitions.
+export {};
+declare const Deno: {
+  env: { get(name: string): string | undefined };
+  serve(handler: (request: Request) => Response | Promise<Response>): void;
+};
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+
+type ImportedTrack = { name: string; composers: string[]; listeningUrl: string };
+
+function respond(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+}
+
+function spotifyId(url: URL) {
+  if (!url.hostname.endsWith("spotify.com")) return null;
+  const match = url.pathname.match(/^\/(playlist|album)\/([A-Za-z0-9]+)/);
+  return match ? { kind: match[1], id: match[2] } : null;
+}
+
+function youtubePlaylistId(url: URL) {
+  if (url.hostname !== "youtube.com" && url.hostname !== "www.youtube.com" && url.hostname !== "music.youtube.com") return null;
+  return url.searchParams.get("list");
+}
+
+function appleAlbumId(url: URL) {
+  if (!url.hostname.endsWith("apple.com") || !url.hostname.includes("music.apple.com")) return null;
+  const match = url.pathname.match(/\/album\/[^/]+\/(\d+)/);
+  return match?.[1] || null;
+}
+
+async function importSpotify(url: URL): Promise<ImportedTrack[]> {
+  const target = spotifyId(url);
+  if (!target) throw new Error("Use a Spotify album or playlist link to import its tracks.");
+  const clientId = Deno.env.get("SPOTIFY_CLIENT_ID");
+  const clientSecret = Deno.env.get("SPOTIFY_CLIENT_SECRET");
+  if (!clientId || !clientSecret) {
+    throw new Error("Spotify track import is not configured yet. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to the Supabase function secrets.");
+  }
+
+  const tokenResponse = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+  });
+  const tokenData = await tokenResponse.json();
+  if (!tokenResponse.ok) throw new Error("Spotify could not authorize the track import.");
+  const token = tokenData.access_token as string;
+  const tracks: ImportedTrack[] = [];
+  let next = target.kind === "playlist"
+    ? `https://api.spotify.com/v1/playlists/${target.id}/items?limit=100`
+    : `https://api.spotify.com/v1/albums/${target.id}/tracks?limit=50`;
+
+  while (next) {
+    const response = await fetch(next, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await response.json();
+    if (!response.ok) throw new Error("Spotify could not read that album or playlist. Check that it is public and available.");
+    const items = Array.isArray(data.items) ? data.items : [];
+    for (const entry of items) {
+      const track = target.kind === "playlist" ? (entry.item || entry.track) : entry;
+      if (!track?.name || track.is_local || (track.type && track.type !== "track")) continue;
+      tracks.push({
+        name: track.name,
+        composers: Array.isArray(track.artists) ? track.artists.map((artist: { name: string }) => artist.name).filter(Boolean) : [],
+        listeningUrl: track.external_urls?.spotify || `https://open.spotify.com/track/${track.id}`,
+      });
+    }
+    next = typeof data.next === "string" ? data.next : "";
+  }
+  return tracks;
+}
+
+async function importYouTube(url: URL): Promise<ImportedTrack[]> {
+  const playlistId = youtubePlaylistId(url);
+  if (!playlistId) throw new Error("Use a YouTube playlist link that contains a list ID to import its videos.");
+  const apiKey = Deno.env.get("YOUTUBE_DATA_API_KEY");
+  if (!apiKey) throw new Error("YouTube track import is not configured yet. Add YOUTUBE_DATA_API_KEY to the Supabase function secrets.");
+  const tracks: ImportedTrack[] = [];
+  let pageToken = "";
+  do {
+    const endpoint = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
+    endpoint.searchParams.set("part", "snippet,contentDetails");
+    endpoint.searchParams.set("playlistId", playlistId);
+    endpoint.searchParams.set("maxResults", "50");
+    endpoint.searchParams.set("key", apiKey);
+    if (pageToken) endpoint.searchParams.set("pageToken", pageToken);
+    const response = await fetch(endpoint);
+    const data = await response.json();
+    if (!response.ok) throw new Error("YouTube could not read that playlist. Check that it is public and available.");
+    for (const item of data.items || []) {
+      const snippet = item.snippet;
+      const videoId = item.contentDetails?.videoId || snippet?.resourceId?.videoId;
+      if (!snippet?.title || !videoId || snippet.title === "Deleted video" || snippet.title === "Private video") continue;
+      tracks.push({
+        name: snippet.title,
+        composers: snippet.videoOwnerChannelTitle ? [snippet.videoOwnerChannelTitle] : [],
+        listeningUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+      });
+    }
+    pageToken = typeof data.nextPageToken === "string" ? data.nextPageToken : "";
+  } while (pageToken);
+  return tracks;
+}
+
+async function importAppleAlbum(url: URL): Promise<ImportedTrack[]> {
+  const albumId = appleAlbumId(url);
+  if (!albumId) throw new Error("Use an Apple Music album link to import its tracks. Apple Music playlists are not supported for import yet.");
+  const endpoint = new URL("https://itunes.apple.com/lookup");
+  endpoint.searchParams.set("id", albumId);
+  endpoint.searchParams.set("entity", "song");
+  const response = await fetch(endpoint);
+  const data = await response.json();
+  if (!response.ok || !Array.isArray(data.results)) throw new Error("Apple Music could not read that album.");
+  return data.results
+    .filter((item: { wrapperType?: string; trackName?: string }) => item.wrapperType === "track" && item.trackName)
+    .map((item: { trackName: string; artistName?: string; trackViewUrl?: string }) => ({
+      name: item.trackName,
+      composers: item.artistName ? [item.artistName] : [],
+      listeningUrl: item.trackViewUrl || url.toString(),
+    }));
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (request.method !== "POST") return respond(405, { error: "Method not allowed." });
+  try {
+    const { url: rawUrl } = await request.json();
+    const url = new URL(String(rawUrl || ""));
+    if (url.protocol !== "https:") return respond(400, { error: "Playlist and album links must use HTTPS." });
+    const tracks = spotifyId(url)
+      ? await importSpotify(url)
+      : youtubePlaylistId(url)
+        ? await importYouTube(url)
+        : appleAlbumId(url)
+          ? await importAppleAlbum(url)
+          : null;
+    if (!tracks) {
+      return respond(400, { error: "Track import currently supports Spotify albums and playlists, YouTube playlists, and Apple Music albums." });
+    }
+    return respond(200, { tracks });
+  } catch (cause) {
+    return respond(400, { error: cause instanceof Error ? cause.message : "Could not import tracks from that link." });
+  }
+});

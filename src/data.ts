@@ -10,7 +10,7 @@ export const initialSoundtracks: Soundtrack[] = [
     id: 'st-glass', ownerId: currentUser.id, ownerName: currentUser.name,
     name: 'Test Soundtrack', composers: ['Example Composer'],
     description: 'Placeholder soundtrack for trying out Soundtracker features.',
-    listeningUrl: 'https://open.spotify.com/', visibility: 'private',
+    listeningUrl: '', visibility: 'private',
     createdAt: new Date(now - 17 * day).toISOString(), updatedAt: new Date(now - 2 * day).toISOString(), collaborators: {},
     storyItems: [
       { id: 'si-elin', name: 'Character 1', type: 'Character', description: 'Placeholder character for testing soundtrack connections.', imageUrl: '', musicalKey: 'D minor', instruments: ['Cello', 'Glass harmonica'], motifIds: ['lm-home', 'lm-shard'], trackIds: ['tr-opening', 'tr-below'] },

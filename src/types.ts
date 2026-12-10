@@ -29,6 +29,7 @@ export interface Leitmotif {
   sheetMusicUrl: string
   midiUrl: string
   midiFileName?: string
+  midiTempoBpm?: number
   midiBarCount?: number
   midiTimeNumerator?: number
   midiTimeDenominator?: number
@@ -77,6 +78,7 @@ export interface Soundtrack {
   composers: string[]
   description: string
   listeningUrl: string
+  playlistLinks?: string[]
   visibility: Visibility
   createdAt: string
   updatedAt: string
