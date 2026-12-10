@@ -71,9 +71,9 @@ const FILTERS: Array<{ key: BoardFilter; label: string; icon: typeof BookOpen }>
 ];
 
 const RELATION_FILTERS: Array<{ key: BoardLinkKind; label: string }> = [
-  { key: "story-motif", label: "Associated with" },
+  { key: "story-motif", label: "Represents" },
   { key: "story-track", label: "Associated with" },
-  { key: "motif-track", label: "Appears in" },
+  { key: "motif-track", label: "Features" },
   { key: "motif-reference", label: "References" },
   { key: "track-track", label: "Related to" },
 ];
@@ -137,27 +137,36 @@ function buildEdges(soundtrack: Soundtrack, nodes: BoardNode[]): BoardEdge[] {
     if (seen.has(key)) return;
     seen.add(key);
     const defaultLabel: Record<BoardLinkKind, string> = {
-      "story-motif": "Associated with",
+      "story-motif": "Represents",
       "story-track": "Associated with",
-      "motif-track": "Appears in",
+      "motif-track": "Features",
       "motif-reference": "References",
       "track-track": "Related to",
     };
-    const legacyKey = kind === "motif-track" ? `track-motif:${to}:${from}` : undefined;
+    const legacyKeys = kind === "story-motif"
+      ? [`${kind}:${to}:${from}`]
+      : kind === "motif-track"
+        ? [`${kind}:${to}:${from}`, `track-motif:${to}:${from}`, `track-motif:${from}:${to}`]
+        : [];
+    const savedLabel = soundtrack.boardEdgeLabels?.[key]
+      || legacyKeys.map((legacyKey) => soundtrack.boardEdgeLabels?.[legacyKey]).find(Boolean);
+    const previousDefault = kind === "story-motif"
+      ? "Associated with"
+      : kind === "motif-track"
+        ? "Appears in"
+        : "";
     edges.push({
       key,
       from,
       to,
       kind,
-      label: soundtrack.boardEdgeLabels?.[key]
-        || (legacyKey ? soundtrack.boardEdgeLabels?.[legacyKey] : undefined)
-        || defaultLabel[kind],
+      label: savedLabel && savedLabel !== previousDefault ? savedLabel : defaultLabel[kind],
     });
   };
 
   for (const story of soundtrack.storyItems) {
     for (const motifId of story.motifIds || []) {
-      add(boardKey("story", story.id), boardKey("motif", motifId), "story-motif");
+      add(boardKey("motif", motifId), boardKey("story", story.id), "story-motif");
     }
     for (const trackId of story.trackIds || []) {
       add(boardKey("story", story.id), boardKey("track", trackId), "story-track");
@@ -165,7 +174,7 @@ function buildEdges(soundtrack: Soundtrack, nodes: BoardNode[]): BoardEdge[] {
   }
   for (const motif of soundtrack.leitmotifs) {
     for (const storyId of motif.storyItemIds || []) {
-      add(boardKey("story", storyId), boardKey("motif", motif.id), "story-motif");
+      add(boardKey("motif", motif.id), boardKey("story", storyId), "story-motif");
     }
     for (const referencedId of motif.derivedFromIds || []) {
       add(boardKey("motif", motif.id), boardKey("motif", referencedId), "motif-reference");
@@ -176,7 +185,7 @@ function buildEdges(soundtrack: Soundtrack, nodes: BoardNode[]): BoardEdge[] {
       add(boardKey("track", track.id), boardKey("track", relatedTrackId), "track-track");
     }
     for (const motifLink of track.motifAppearances || []) {
-      add(boardKey("motif", motifLink.leitmotifId), boardKey("track", track.id), "motif-track");
+      add(boardKey("track", track.id), boardKey("motif", motifLink.leitmotifId), "motif-track");
     }
   }
   return edges;
@@ -221,9 +230,9 @@ function edgePath(from: Point, to: Point): string {
 }
 
 function EdgeIcons({ kind }: { kind: BoardLinkKind }) {
-  if (kind === "story-motif") return <><BookOpen size={12} /><Music2 size={12} /></>;
+  if (kind === "story-motif") return <><Music2 size={12} /><BookOpen size={12} /></>;
   if (kind === "story-track") return <><BookOpen size={12} /><AudioLines size={12} /></>;
-  if (kind === "motif-track") return <><Music2 size={12} /><AudioLines size={12} /></>;
+  if (kind === "motif-track") return <><AudioLines size={12} /><Music2 size={12} /></>;
   if (kind === "track-track") return <><AudioLines size={12} /><AudioLines size={12} /></>;
   return <><Music2 size={12} /><Music2 size={12} /></>;
 }

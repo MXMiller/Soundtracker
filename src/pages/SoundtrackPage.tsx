@@ -12,9 +12,10 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { useLinkArtwork } from "../components/useLinkArtwork";
 import type { BoardNodeKind, BoardPositions, Soundtrack, SoundtrackEntity, SoundtrackSection } from "../types";
-import { contrastingInk, niceDate, exportMarkdown } from "../utils";
+import { contrastingInk, getSoundtrackAlbums, niceDate, exportMarkdown } from "../utils";
 import StoryItemsPage from "./StoryItemsPage";
 import LeitmotifsPage from "./LeitmotifsPage";
 import TracksPage from "./TracksPage";
@@ -34,16 +35,18 @@ interface SoundtrackPageProps {
   onShare: () => void;
   onDeleteSoundtrack: () => void;
   onChangeSection: (section: SoundtrackSection) => void;
-  onOpenEntity: (entity: SoundtrackEntity) => void;
+  onOpenEntity: (entity: SoundtrackEntity, orderedTrackIds?: string[], orderMode?: "albums" | "chronological") => void;
   onEditEntity: (section: SoundtrackSection, entity: SoundtrackEntity) => void;
   onDeleteEntity: (section: SoundtrackSection, id: string) => void;
   onAddEntity: (section: SoundtrackSection) => void;
-  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  canImportPlaylistTracks: boolean;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string, importTracks?: boolean) => boolean | Promise<boolean>;
   onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
   onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   onOpenProfile: (userId: string) => void;
   onReorderTracks: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
+  onReorderChronologicalTracks: (orderedTrackIds: string[]) => void;
   onReorderStoryItems: (orderedStoryItemIds: string[]) => void;
   onReorderLeitmotifs: (orderedLeitmotifIds: string[]) => void;
   onAssociateBoardNodes: (source: { id: string; kind: BoardNodeKind }, target: { id: string; kind: BoardNodeKind }) => boolean;
@@ -100,19 +103,25 @@ export default function SoundtrackPage({
   onEditEntity,
   onDeleteEntity,
   onAddEntity,
+  canImportPlaylistTracks,
   onAddAlbum,
   onEditAlbum,
   onDeleteAlbum,
   onReorderAlbums,
   onOpenProfile,
   onReorderTracks,
+  onReorderChronologicalTracks,
   onReorderStoryItems,
   onReorderLeitmotifs,
   onAssociateBoardNodes,
   onSaveBoardPositions,
   onSetBoardEdgeLabel,
 }: SoundtrackPageProps) {
+  const [trackSearches, setTrackSearches] = useState<Record<string, string>>({});
+  const [tracklistViews, setTracklistViews] = useState<Record<string, "albums" | "chronological">>({});
   const heading = sectionHeading[section];
+  const firstAlbum = getSoundtrackAlbums(soundtrack)[0];
+  const soundtrackArtwork = useLinkArtwork(firstAlbum?.playlistUrl);
   const playlistLinks = (soundtrack.playlistLinks || []).filter(Boolean);
   if (!playlistLinks.length && soundtrack.listeningUrl) playlistLinks.push(soundtrack.listeningUrl);
 
@@ -127,12 +136,13 @@ export default function SoundtrackPage({
         style={{ borderLeftColor: soundtrack.nameColor || "#292929" }}
       >
         <div
-          className="hero-art"
+          className={`hero-art${soundtrackArtwork ? " has-cover-art" : ""}`}
           style={{
             "--staff-background": soundtrack.nameColor || "#292929",
             "--staff-line": contrastingInk(soundtrack.nameColor || "#292929"),
           } as CSSProperties}
         >
+          {soundtrackArtwork && <img className="link-artwork-image" src={soundtrackArtwork} alt={`${firstAlbum?.name || soundtrack.name} cover art`} />}
           <div className="orb orb-one" />
           <div className="orb orb-two" />
           <div className="hero-lines" />
@@ -155,13 +165,13 @@ export default function SoundtrackPage({
               <Clock3 size={14} /> Updated {niceDate(soundtrack.updatedAt)}
             </span>
             <span>
-              <BookOpen size={14} /> {soundtrack.storyItems.length} story items
+              <AudioLines size={14} /> {soundtrack.tracks.length} tracks
             </span>
             <span>
               <Music2 size={14} /> {soundtrack.leitmotifs.length} leitmotifs
             </span>
             <span>
-              <AudioLines size={14} /> {soundtrack.tracks.length} tracks
+              <BookOpen size={14} /> {soundtrack.storyItems.length} story items
             </span>
           </div>
         </div>
@@ -215,16 +225,16 @@ export default function SoundtrackPage({
           <AudioLines size={16} /> Tracklist
         </button>
         <button
-          className={section === "story" ? "active" : ""}
-          onClick={() => onChangeSection("story")}
-        >
-          <BookOpen size={16} /> Story Items
-        </button>
-        <button
           className={section === "motifs" ? "active" : ""}
           onClick={() => onChangeSection("motifs")}
         >
           <Music2 size={16} /> Leitmotifs
+        </button>
+        <button
+          className={section === "story" ? "active" : ""}
+          onClick={() => onChangeSection("story")}
+        >
+          <BookOpen size={16} /> Story Items
         </button>
         <button
           className={section === "board" ? "active" : ""}
@@ -292,10 +302,16 @@ export default function SoundtrackPage({
             onDelete={(id) => onDeleteEntity("tracks", id)}
             onAddTrack={() => onAddEntity("tracks")}
             onAddAlbum={onAddAlbum}
+            canImportPlaylistTracks={canImportPlaylistTracks}
             onEditAlbum={onEditAlbum}
             onDeleteAlbum={onDeleteAlbum}
             onReorderAlbums={onReorderAlbums}
             onReorder={onReorderTracks}
+            onReorderChronological={onReorderChronologicalTracks}
+            searchQuery={trackSearches[soundtrack.id] || ""}
+            onSearchChange={(query) => setTrackSearches((all) => ({ ...all, [soundtrack.id]: query }))}
+            view={tracklistViews[soundtrack.id] || "albums"}
+            onViewChange={(view) => setTracklistViews((all) => ({ ...all, [soundtrack.id]: view }))}
           />
         )}
       </section>}

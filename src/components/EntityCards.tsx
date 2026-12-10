@@ -6,8 +6,6 @@ import {
   Layers3,
   MoreHorizontal,
   Music2,
-  Pause,
-  Play,
   Search,
   Trash2,
   X,
@@ -21,11 +19,11 @@ import type {
   Track,
   ViewPage,
 } from "../types";
-import { contrastingInk, contrastingStaffLine, getStoryItemIcon } from "../utils";
-import { niceDate } from "../utils";
+import { contrastingInk, contrastingStaffLine, getSoundtrackAlbums, getStoryItemIcon, niceDate } from "../utils";
 import { Fragment } from "react";
 import { MidiBannerPreview } from "./MidiVisualizer";
 import TrackPlayer from "./TrackPlayer";
+import { useLinkArtwork } from "./useLinkArtwork";
 type Entity = SoundtrackEntity;
 type Page = ViewPage;
 
@@ -102,6 +100,8 @@ export function SoundtrackCard({
   onDragEnd?: () => void;
 }) {
   const bannerColor = item.nameColor || "#292929";
+  const firstAlbum = getSoundtrackAlbums(item)[0];
+  const artwork = useLinkArtwork(firstAlbum?.playlistUrl);
   const descriptionPreview = firstDescriptionLine(item.description);
   return (
     <article
@@ -121,7 +121,7 @@ export function SoundtrackCard({
         } as CSSProperties}
         onClick={onOpen}
       >
-        <span className="cover-title" style={{ color: contrastingInk(bannerColor) }}>{item.name}</span>
+        {artwork && <img className="link-artwork-image" src={artwork} alt={`${firstAlbum?.name || item.name} cover art`} />}
       </button>
       <div className="card-main">
         <div className="card-topline">
@@ -137,6 +137,16 @@ export function SoundtrackCard({
             <Heart size={16} fill={isFavorite ? "currentColor" : "none"} />
           </button>
         </div>
+        <button
+          className="card-name"
+          style={{ color: item.nameColor || "#272d34" }}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen();
+          }}
+        >
+          {item.name}
+        </button>
         <div className="card-byline">
           {item.composers.length
             ? `Written by: ${item.composers.join(", ")}`
@@ -150,11 +160,15 @@ export function SoundtrackCard({
         <p className="card-description">{descriptionPreview}</p>
         <div className="card-bottom">
           <span>
-            <AudioLines size={14} />
+            <AudioLines size={14} style={{ color: bannerColor }} />
             {item.tracks.length} tracks
           </span>
           <span>
-            <BookOpen size={14} />
+            <Music2 size={14} style={{ color: bannerColor }} />
+            {item.leitmotifs.length} leitmotifs
+          </span>
+          <span>
+            <BookOpen size={14} style={{ color: bannerColor }} />
             {item.storyItems.length} story items
           </span>
           <span className="card-updated">{niceDate(item.updatedAt)}</span>
@@ -390,6 +404,7 @@ export function MotifCard({
 export function TrackCard({
   item,
   active,
+  chronologicalNumber,
   canEdit,
   onOpen,
   onEdit,
@@ -404,6 +419,7 @@ export function TrackCard({
 }: {
   item: Track;
   active: Soundtrack;
+  chronologicalNumber?: number;
   canEdit: boolean;
   onOpen: () => void;
   onEdit: () => void;
@@ -436,22 +452,24 @@ export function TrackCard({
       onDragEnd={onDragEnd}
     >
       <div className="track-number" title={canEdit ? "Drag this track to reorder" : undefined}>
-        {item.trackNumber ? String(item.trackNumber).padStart(2, "0") : "—"}
+        {chronologicalNumber !== undefined
+          ? String(chronologicalNumber).padStart(2, "0")
+          : item.trackNumber ? String(item.trackNumber).padStart(2, "0") : "—"}
       </div>
       <button
         className={`track-play${playerOpen ? " is-open" : ""}`}
         style={{ "--track-play-color": item.nameColor || active.nameColor || "#292929" } as CSSProperties}
         type="button"
         disabled={!listeningUrl}
-        aria-label={playerOpen ? `Pause ${item.name}` : `Play ${item.name}`}
+        aria-label={playerOpen ? `Hide player for ${item.name}` : `Show player for ${item.name}`}
         aria-expanded={playerOpen}
-        title={listeningUrl ? (playerOpen ? "Pause track" : "Play track") : "No listening link"}
+        title={listeningUrl ? (playerOpen ? "Hide embedded player" : "Show embedded player") : "No listening link"}
         onClick={(event) => {
           event.stopPropagation();
           if (listeningUrl) setPlayerOpen((open) => !open);
         }}
       >
-        {playerOpen ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+        <AudioLines size={18} />
       </button>
       <div className="track-info">
         <button

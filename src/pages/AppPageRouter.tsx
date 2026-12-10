@@ -24,6 +24,8 @@ export interface AppPageRouterProps {
   offlineMode: boolean;
   active: Soundtrack | null;
   detail: SoundtrackEntity | null;
+  trackDetailOrder: string[];
+  trackDetailOrderMode: "albums" | "chronological";
   section: SoundtrackSection;
   soundtracks: Soundtrack[];
   visibleSoundtracks: Soundtrack[];
@@ -46,19 +48,22 @@ export interface AppPageRouterProps {
   onShare: () => void;
   onDeleteSoundtrack: (item: Soundtrack) => void;
   onChangeSection: (section: SoundtrackSection) => void;
-  onOpenEntity: (entity: SoundtrackEntity) => void;
+  onOpenEntity: (entity: SoundtrackEntity, orderedTrackIds?: string[], orderMode?: "albums" | "chronological") => void;
+  onStepTrackDetail: (direction: -1 | 1) => void;
   onNavigateEntity: (entity: SoundtrackEntity) => void;
   onEditEntity: (section: SoundtrackSection, entity: SoundtrackEntity) => void;
   onEditTrackMotif: (motifId: string) => void;
   onDeleteEntity: (section: SoundtrackSection, id: string) => void;
   onAddEntity: (section: SoundtrackSection) => void;
-  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  canImportPlaylistTracks: boolean;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string, importTracks?: boolean) => boolean | Promise<boolean>;
   onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
   onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   currentUserId: string;
   onOpenProfile: (userId: string) => void;
   onReorderTracks: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
+  onReorderChronologicalTracks: (orderedTrackIds: string[]) => void;
   onReorderSoundtracks: (orderedSoundtrackIds: string[]) => void;
   onReorderStoryItems: (orderedStoryItemIds: string[]) => void;
   onReorderLeitmotifs: (orderedLeitmotifIds: string[]) => void;
@@ -125,6 +130,9 @@ export default function AppPageRouter(props: AppPageRouterProps) {
         item={props.detail as Track}
         {...detailProps}
         onEditTrackMotif={props.onEditTrackMotif}
+        canNavigateTracks={props.trackDetailOrder.length > 1}
+        trackOrderMode={props.trackDetailOrderMode}
+        onStepTrack={props.onStepTrackDetail}
       />
     );
   }
@@ -149,11 +157,13 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       onDeleteEntity={props.onDeleteEntity}
       onAddEntity={props.onAddEntity}
       onAddAlbum={props.onAddAlbum}
+      canImportPlaylistTracks={props.canImportPlaylistTracks}
       onEditAlbum={props.onEditAlbum}
       onDeleteAlbum={props.onDeleteAlbum}
       onReorderAlbums={props.onReorderAlbums}
       onOpenProfile={props.onOpenProfile}
       onReorderTracks={props.onReorderTracks}
+      onReorderChronologicalTracks={props.onReorderChronologicalTracks}
       onReorderStoryItems={props.onReorderStoryItems}
       onReorderLeitmotifs={props.onReorderLeitmotifs}
       onAssociateBoardNodes={props.onAssociateBoardNodes}

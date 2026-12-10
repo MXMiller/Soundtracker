@@ -322,6 +322,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 .card-cover {
+  height: 190px;
   border-bottom: 1px solid #cfc7b8;
   border-radius: 2px 2px 0 0;
   background: #53657a;
@@ -370,6 +371,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .card-name, .entity-name {
   color: #272d34;
+}
+
+.soundtrack-card .card-name {
+  display: block;
+  width: 100%;
+  margin: 3px 0 5px;
+  padding: 0;
+  overflow-wrap: anywhere;
+  background: transparent;
+  text-align: left;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -.35px;
 }
 
 .card-name:hover, .entity-name:hover, .track-title:hover {
@@ -774,6 +790,50 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   margin-bottom: 0;
 }
 
+.tracklist-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.tracklist-search {
+  flex: 1 1 320px;
+  width: auto;
+  max-width: 440px;
+}
+
+.tracklist-view-toggle {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid #c9c9c5;
+  background: #fff;
+}
+
+.tracklist-view-toggle button {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-right: 1px solid #d5d5d1;
+  background: transparent;
+  color: #555;
+  font-size: 12px;
+}
+
+.tracklist-view-toggle button:last-child {
+  border-right: 0;
+}
+
+.tracklist-view-toggle button.active {
+  background: #222;
+  color: #fff;
+}
+
+.chronological-track-list {
+  gap: 8px;
+}
+
 .album-editor-order {
   max-width: 220px;
 }
@@ -821,6 +881,38 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-family: Georgia, "Times New Roman", serif;
   font-size: 23px;
   font-weight: 500;
+}
+
+.tracklist-album-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.tracklist-album-title h3 {
+  min-width: 0;
+}
+
+.tracklist-album-art {
+  display: block;
+  position: relative;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  background-color: #292929;
+}
+
+.tracklist-album-art:not(.has-cover-art)::before {
+  height: 49px;
+}
+
+.tracklist-album-art .link-artwork-image {
+  object-fit: contain;
 }
 
 .tracklist-album-heading-copy {
@@ -955,9 +1047,62 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   padding: 0 0 24px;
 }
 
+.entity-page-hero.track-detail-hero {
+  align-items: start;
+}
+
+.entity-page-actions {
+  flex-wrap: wrap;
+}
+
+.track-detail-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
 .detail-banner {
   border-radius: 2px;
   border: 1px solid #cfc7b8;
+}
+
+.link-artwork-image {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.music-staff-banner.has-cover-art::before {
+  display: none;
+}
+
+.hero-art.has-cover-art .orb,
+.hero-art.has-cover-art .hero-lines {
+  display: none;
+}
+
+.hero-art.has-cover-art::before {
+  display: none;
+}
+
+.soundtrack-hero .hero-art {
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.detail-banner.has-cover-art {
+  border: 0;
+}
+
+.entity-page-hero .detail-banner {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 .entity-page-intro h1 {
@@ -1422,6 +1567,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .cover-title {
   position: relative;
   z-index: 1;
+  text-shadow: 0 1px 5px #000a;
 }
 
 .main-area.has-active-soundtrack .section-heading .eyebrow,
@@ -1717,7 +1863,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px 24px;
+  gap: 8px 12px;
+}
+
+.track-number-type > .info-block:first-child {
+  min-width: 0;
 }
 
 .entity-header-details .external-resource {
@@ -3585,6 +3735,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     gap: 8px;
   }
 
+  .tracklist-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .tracklist-search {
+    width: 100%;
+    max-width: none;
+  }
+
+  .tracklist-view-toggle {
+    align-self: flex-start;
+  }
+
   .track-row {
     display: grid;
     grid-template-columns: 16px 29px minmax(0, 1fr) auto;
@@ -3789,5 +3953,29 @@ select {
     calc(100% - 14px) 50%,
     calc(100% - 9px) 50%;
   background-size: 5px 5px;
+}
+
+@media (max-width: 1000px) {
+  .soundtrack-hero .hero-art {
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+
+@media (max-width: 740px) {
+  .entity-page-hero .detail-banner {
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .soundtrack-hero .hero-art {
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .card-cover {
+    height: 160px;
+  }
+
 }
 

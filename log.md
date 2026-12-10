@@ -9,3 +9,4 @@
 | 12/07/26 | 7 hrs  | Worked on user auth and password reset. Added midi visual. Related tracks. Visual tweaks. |
 | 12/08/26 | 1 hrs  | Visual/layout tweaks. | 
 | 12/09/26 | 8 hrs  | Visual tweaks. More leitmotif/track fields. Added midi playback for leitmotifs. Added built-in media players. Added automatic playlist/album track list imports. |
+| 12/10/26 | 2 hrs  | Added imported album art. |

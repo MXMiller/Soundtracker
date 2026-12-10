@@ -3,6 +3,8 @@ import {
   ArrowRight,
   AudioLines,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Music2,
   Pencil,
@@ -11,6 +13,7 @@ import {
 import { useState, type CSSProperties, type ReactNode } from "react";
 import MidiVisualizer from "../components/MidiVisualizer";
 import TrackPlayer, { supportsTrackTimestampSeeking } from "../components/TrackPlayer";
+import { useLinkArtwork } from "../components/useLinkArtwork";
 import type {
   Soundtrack,
   SoundtrackEntity,
@@ -23,6 +26,10 @@ import { InfoBlock, RelatedBlock } from "../components/EntityCards";
 import {
   contrastingInk,
   contrastingStaffLine,
+  getSoundtrackAlbums,
+  getSoundtrackPlaylistLinks,
+  getChronologicalTracks,
+  getTrackAlbumId,
   getStoryItemIcon,
   getTrackMotifAppearances,
 } from "../utils";
@@ -93,6 +100,9 @@ export function EntityDetailContent({
   onDelete,
   onNavigate,
   onEditTrackMotif,
+  canNavigateTracks,
+  trackOrderMode,
+  onStepTrack,
 }: {
   entity: Entity;
   active: Soundtrack;
@@ -105,6 +115,9 @@ export function EntityDetailContent({
   onDelete: () => void;
   onNavigate: (entity: Entity) => void;
   onEditTrackMotif?: (motifId: string) => void;
+  canNavigateTracks?: boolean;
+  trackOrderMode?: "albums" | "chronological";
+  onStepTrack?: (direction: -1 | 1) => void;
 }) {
   const [trackSeekRequest, setTrackSeekRequest] = useState<{ seconds: number; id: number }>();
   const seekTrackPlayer = (seconds: number) => {
@@ -163,6 +176,14 @@ export function EntityDetailContent({
     ? (entity as Leitmotif).sheetMusicUrl || (entity as Leitmotif).notationUrl || ""
     : "";
   const midiUrl = isMotif ? (entity as Leitmotif).midiUrl || "" : "";
+  const detailTrack = !isStory && !isMotif ? entity as Track : null;
+  const chronologicalNumber = detailTrack
+    ? getChronologicalTracks(active).findIndex((track) => track.id === detailTrack.id) + 1
+    : null;
+  const trackAlbum = detailTrack
+    ? getSoundtrackAlbums(active).find((album) => album.id === getTrackAlbumId(detailTrack, getSoundtrackAlbums(active), getSoundtrackPlaylistLinks(active)))
+    : undefined;
+  const trackArtwork = useLinkArtwork(trackAlbum?.playlistUrl);
   const trackListeningUrl = !isStory && !isMotif
     ? (entity as Track).listeningUrl?.trim() || ""
     : "";
@@ -188,15 +209,16 @@ export function EntityDetailContent({
       <button className="back-link" onClick={onBack}>
         <ArrowLeft size={15} /> Back to <span style={{ color: backLabelColor }}>{backLabel}</span>
       </button>
-      <section className="entity-page-hero">
+      <section className={`entity-page-hero${!isStory && !isMotif ? " track-detail-hero" : ""}`}>
         <div
-          className={`detail-banner music-staff-banner ${isStory ? "detail-story" : isMotif ? "detail-motif" : "detail-track"}`}
+          className={`detail-banner music-staff-banner ${isStory ? "detail-story" : isMotif ? "detail-motif" : "detail-track"}${trackArtwork ? " has-cover-art" : ""}`}
           style={{
             "--staff-background": bannerBackground,
             "--staff-line": bannerLine,
           } as CSSProperties}
         >
-          {isStory ? (
+          {trackArtwork && <img className="link-artwork-image" src={trackArtwork} alt={`${trackAlbum?.name || "Album"} cover art`} />}
+          {trackArtwork ? null : isStory ? (
             <StoryIcon size={34} style={{ color: bannerLine }} />
           ) : isMotif ? (
             <Music2 size={34} style={{ color: bannerLine }} />
@@ -254,9 +276,12 @@ export function EntityDetailContent({
                 </div>
                 <div className="track-number-type">
                   {(entity as Track).trackNumber !== null && (
-                    <InfoBlock label="Track number" value={String((entity as Track).trackNumber)} />
+                    <InfoBlock label="Track" value={String((entity as Track).trackNumber)} />
                   )}
-                  <InfoBlock label="Track type" value={(entity as Track).trackType || "Score"} />
+                  {chronologicalNumber !== null && chronologicalNumber > 0 && (
+                    <InfoBlock label="Chronological" value={String(chronologicalNumber)} />
+                  )}
+                  <InfoBlock label="Type" value={(entity as Track).trackType || "Score"} />
                   {(entity as Track).musicalKey && (
                     <InfoBlock label="Key" value={(entity as Track).musicalKey || ""} />
                   )}
@@ -266,18 +291,44 @@ export function EntityDetailContent({
           </div>
           {entity.description.trim() && <p>{entity.description}</p>}
         </div>
-        {canEdit && (
+        {(canEdit || onStepTrack) && (
           <div className="entity-page-actions">
-            <button className="button button-outline" onClick={onEdit}>
-              Edit page
-            </button>
-            <button
-              className="icon-button entity-page-delete-button"
-              onClick={onDelete}
-              aria-label="Delete page"
-            >
-              <Trash2 size={17} />
-            </button>
+            {onStepTrack && (
+              <>
+                <button
+                  className="button button-outline track-detail-step"
+                  onClick={() => onStepTrack(-1)}
+                  disabled={!canNavigateTracks}
+                  aria-label="Previous track"
+                  title={`Previous track · ${trackOrderMode === "albums" ? "album order" : "chronological order"}`}
+                >
+                  <ChevronLeft size={15} /> Prev
+                </button>
+                <button
+                  className="button button-outline track-detail-step"
+                  onClick={() => onStepTrack(1)}
+                  disabled={!canNavigateTracks}
+                  aria-label="Next track"
+                  title={`Next track · ${trackOrderMode === "albums" ? "album order" : "chronological order"}`}
+                >
+                  Next <ChevronRight size={15} />
+                </button>
+              </>
+            )}
+            {canEdit && (
+              <>
+                <button className="button button-outline" onClick={onEdit}>
+                  Edit page
+                </button>
+                <button
+                  className="icon-button entity-page-delete-button"
+                  onClick={onDelete}
+                  aria-label="Delete page"
+                >
+                  <Trash2 size={17} />
+                </button>
+              </>
+            )}
           </div>
         )}
       </section>
@@ -285,8 +336,8 @@ export function EntityDetailContent({
         {isStory && (
           <div className="entity-page-links">
             <RelatedBlock
-              title="Associated leitmotifs"
-              empty="No leitmotifs linked yet"
+              title="Represented by leitmotifs"
+              empty="No leitmotifs represent this story item yet"
               rows={relatedMotifs as Leitmotif[]}
               icon={<Music2 size={15} />}
               onClick={onNavigate}
@@ -303,8 +354,8 @@ export function EntityDetailContent({
         {isMotif && (
           <div className="entity-page-links">
             <RelatedBlock
-              title="Connected story items"
-              empty="No story items linked yet"
+              title="Represents story items"
+              empty="This leitmotif does not represent any story items yet"
               rows={relatedItems as StoryItem[]}
               icon={<BookOpen size={15} />}
               getIcon={(row) => {
@@ -328,8 +379,8 @@ export function EntityDetailContent({
               onClick={onNavigate}
             />
             <RelatedBlock
-              title="Appears in tracks"
-              empty="Not associated with any tracks yet"
+              title="Featured in tracks"
+              empty="This leitmotif is not featured in any tracks yet"
               rows={tracksWithMotif}
               icon={<AudioLines size={15} />}
               onClick={onNavigate}
@@ -339,7 +390,7 @@ export function EntityDetailContent({
         {!isStory && !isMotif && (
           <div className="entity-page-links track-page-links">
             <div className="related-block track-motif-connections">
-              <h4>Leitmotifs in this track</h4>
+              <h4>Features</h4>
               {(entity as Track).motifAppearances.length ? (
                 <div className="track-connection-list">
                   {(entity as Track).motifAppearances.map((association) => {
@@ -425,7 +476,7 @@ export function EntityDetailContent({
           </div>
         )}
         {trackListeningUrl && (
-          <TrackPlayer id="track-player" url={trackListeningUrl} seekRequest={trackSeekRequest} showElapsedTime />
+          <TrackPlayer key={entity.id} id="track-player" url={trackListeningUrl} seekRequest={trackSeekRequest} showElapsedTime />
         )}
         {midiUrl && (
           <MidiVisualizer

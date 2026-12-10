@@ -1,10 +1,12 @@
-import { ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { TrackCard } from "../components/EntityCards";
+import { useLinkArtwork } from "../components/useLinkArtwork";
 import type { Soundtrack, SoundtrackAlbum, Track } from "../types";
 import {
   getListeningLinkTitle,
   getListeningLinkMetadata,
+  getChronologicalTracks,
   getSoundtrackAlbums,
   getSoundtrackPlaylistLinks,
   getTrackAlbumId,
@@ -15,34 +17,55 @@ import {
 interface TracksPageProps {
   soundtrack: Soundtrack;
   heading: { eyebrow: string; title: string; description: string };
+  searchQuery: string;
+  onSearchChange: (query: string) => void;
+  view: "albums" | "chronological";
+  onViewChange: (view: "albums" | "chronological") => void;
   canEdit: boolean;
-  onOpen: (item: Track) => void;
+  onOpen: (item: Track, orderedTrackIds?: string[], orderMode?: "albums" | "chronological") => void;
   onEdit: (item: Track) => void;
   onDelete: (id: string) => void;
   onAddTrack: () => void;
-  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  canImportPlaylistTracks: boolean;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string, importTracks?: boolean) => boolean | Promise<boolean>;
   onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
   onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   onReorder: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
+  onReorderChronological: (orderedTrackIds: string[]) => void;
 }
 
 type TrackDropTarget = { albumId: string; trackId: string | null; position: "before" | "after" };
 type AlbumDropTarget = { albumId: string; position: "before" | "after" };
 
+function AlbumArtwork({ album }: { album: SoundtrackAlbum }) {
+  const artwork = useLinkArtwork(album.playlistUrl);
+  return (
+    <span className={`tracklist-album-art music-staff-banner${artwork ? " has-cover-art" : ""}`} aria-hidden="true">
+      {artwork && <img className="link-artwork-image" src={artwork} alt="" />}
+    </span>
+  );
+}
+
 export default function TracksPage({
   soundtrack,
   heading,
+  searchQuery,
+  onSearchChange,
+  view,
+  onViewChange,
   canEdit,
   onOpen,
   onEdit,
   onDelete,
   onAddTrack,
+  canImportPlaylistTracks,
   onAddAlbum,
   onEditAlbum,
   onDeleteAlbum,
   onReorderAlbums,
   onReorder,
+  onReorderChronological,
 }: TracksPageProps) {
   const [draggedTrackId, setDraggedTrackId] = useState<string | null>(null);
   const [draggedAlbumId, setDraggedAlbumId] = useState<string | null>(null);
@@ -51,6 +74,9 @@ export default function TracksPage({
   const [albumForm, setAlbumForm] = useState<{ id: string | null; name: string; playlistUrl: string; order: string; composers: string; description: string } | null>(null);
   const [albumMetadataPrompt, setAlbumMetadataPrompt] = useState<{ url: string; title: string; composers: string[] } | null>(null);
   const [loadingAlbumMetadata, setLoadingAlbumMetadata] = useState(false);
+  const [albumImportPrompt, setAlbumImportPrompt] = useState(false);
+  const [importingAlbumTracks, setImportingAlbumTracks] = useState(false);
+  const [albumImportError, setAlbumImportError] = useState("");
   const [linkTitles, setLinkTitles] = useState<Record<string, string>>({});
   const albums = getSoundtrackAlbums(soundtrack);
   const playlistLinks = getSoundtrackPlaylistLinks(soundtrack);
@@ -83,7 +109,32 @@ export default function TracksPage({
       })()
       : album.name;
   };
-
+  const chronologicalTracks = getChronologicalTracks(soundtrack);
+  const chronologicalNumbers = new Map(chronologicalTracks.map((track, index) => [track.id, index + 1]));
+  const searchTerms = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matchesSearch = (track: Track) => {
+    const album = albums.find((candidate) => candidate.id === trackAlbumId(track));
+    const albumIndex = album ? albums.findIndex((candidate) => candidate.id === album.id) : -1;
+    const searchable = [
+      track.name,
+      track.composers.join(" "),
+      track.description,
+      track.musicalKey || "",
+      track.trackType || "Score",
+      String(track.trackNumber || ""),
+      album ? albumTitle(album, albumIndex) : "Unassigned",
+      track.listeningUrl,
+    ].join(" ").toLowerCase();
+    return searchTerms.every((term) => searchable.includes(term));
+  };
+  const visibleUnassignedTracks = unassignedTracks.filter(matchesSearch);
+  const visibleChronologicalTracks = chronologicalTracks.filter(matchesSearch);
+  const visibleAlbumOrder = [
+    ...albums.flatMap((album) => groupTracks(album.id).filter(matchesSearch)),
+    ...visibleUnassignedTracks,
+  ];
+  const visibleTrackOrder = (view === "chronological" ? visibleChronologicalTracks : visibleAlbumOrder)
+    .map((track) => track.id);
   function openAlbumEditor(album?: SoundtrackAlbum) {
     const currentIndex = album ? albums.findIndex((item) => item.id === album.id) : -1;
     setAlbumForm({
@@ -95,6 +146,8 @@ export default function TracksPage({
       description: album?.description || "",
     });
     setAlbumMetadataPrompt(null);
+    setAlbumImportPrompt(false);
+    setAlbumImportError("");
   }
 
   async function checkAlbumLinkMetadata(url: string) {
@@ -118,15 +171,37 @@ export default function TracksPage({
     setAlbumMetadataPrompt(null);
   }
 
-  function saveAlbumForm(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function persistAlbumForm(importTracks: boolean) {
     if (!albumForm?.name.trim()) return;
     const parsedOrder = Number(albumForm.order);
     const order = Number.isFinite(parsedOrder) && parsedOrder > 0 ? Math.floor(parsedOrder) : albums.length + 1;
-    const saved = albumForm.id
-      ? onEditAlbum(albumForm.id, albumForm.name, albumForm.playlistUrl, order, albumForm.composers.split(",").map((name) => name.trim()).filter(Boolean), albumForm.description.trim())
-      : onAddAlbum(albumForm.name, albumForm.playlistUrl, order, albumForm.composers.split(",").map((name) => name.trim()).filter(Boolean), albumForm.description.trim());
-    if (saved) setAlbumForm(null);
+    const composers = albumForm.composers.split(",").map((name) => name.trim()).filter(Boolean);
+    setAlbumImportError("");
+    setImportingAlbumTracks(importTracks);
+    try {
+      const saved = albumForm.id
+        ? onEditAlbum(albumForm.id, albumForm.name, albumForm.playlistUrl, order, composers, albumForm.description.trim())
+        : await onAddAlbum(albumForm.name, albumForm.playlistUrl, order, composers, albumForm.description.trim(), importTracks);
+      if (saved) {
+        setAlbumForm(null);
+        setAlbumImportPrompt(false);
+      }
+    } catch (cause) {
+      setAlbumImportError(cause instanceof Error ? cause.message : "Could not import tracks from this album or playlist.");
+    } finally {
+      setImportingAlbumTracks(false);
+    }
+  }
+
+  function saveAlbumForm(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!albumForm?.name.trim()) return;
+    if (!albumForm.id && albumForm.playlistUrl.trim() && canImportPlaylistTracks) {
+      setAlbumImportPrompt(true);
+      setAlbumImportError("");
+      return;
+    }
+    void persistAlbumForm(false);
   }
 
   function positionFromPointer(event: React.DragEvent<HTMLElement>): "before" | "after" {
@@ -147,6 +222,21 @@ export default function TracksPage({
     if (!draggedTrack) return;
     destinationTracks.splice(targetIndex, 0, draggedTrack);
     onReorder(destinationTracks.map((track) => track.id), albumId, sourceId);
+    setDraggedTrackId(null);
+    setTrackDropTarget(null);
+  }
+
+  function finishChronologicalDrop(event: React.DragEvent<HTMLElement>, trackId: string | null, position: "before" | "after") {
+    event.preventDefault();
+    event.stopPropagation();
+    const sourceId = event.dataTransfer.getData("text/plain") || draggedTrackId;
+    if (!sourceId) return;
+    const orderedIds = chronologicalTracks.map((track) => track.id).filter((id) => id !== sourceId);
+    let targetIndex = trackId ? orderedIds.indexOf(trackId) : orderedIds.length;
+    if (targetIndex < 0) return;
+    if (trackId && position === "after") targetIndex += 1;
+    orderedIds.splice(targetIndex, 0, sourceId);
+    onReorderChronological(orderedIds);
     setDraggedTrackId(null);
     setTrackDropTarget(null);
   }
@@ -177,18 +267,40 @@ export default function TracksPage({
         </div>
         {canEdit && (
           <div className="tracklist-create-actions">
-          <button className="button button-primary" type="button" onClick={onAddTrack}>
-            <Plus size={15} /> Add track
-          </button>
-          <button className="button button-primary" type="button" onClick={() => openAlbumEditor()}>
-            <Plus size={15} /> Add album
-          </button>
+            <button className="button button-primary" type="button" onClick={onAddTrack}>
+              <Plus size={15} /> Add track
+            </button>
+            <button className="button button-primary" type="button" onClick={() => openAlbumEditor()}>
+              <Plus size={15} /> Add album
+            </button>
           </div>
         )}
       </div>
 
-      {albums.map((album, albumIndex) => {
-        const tracks = groupTracks(album.id);
+      <div className="tracklist-controls">
+        <label className="page-search tracklist-search">
+          <Search size={15} />
+          <input
+            aria-label="Search tracks"
+            placeholder="Search tracks, composers, albums…"
+            value={searchQuery}
+            onChange={(event) => onSearchChange(event.target.value)}
+          />
+          {searchQuery && (
+            <button type="button" aria-label="Clear track search" onClick={() => onSearchChange("")}>
+              <X size={14} />
+            </button>
+          )}
+        </label>
+        <div className="tracklist-view-toggle" role="group" aria-label="Tracklist view">
+          <button type="button" title="Shows tracks as they appear in the album" className={view === "albums" ? "active" : ""} aria-pressed={view === "albums"} onClick={() => onViewChange("albums")}>Albums</button>
+          <button type="button" title="Shows tracks as they appear in the movie/show/game, set by user" className={view === "chronological" ? "active" : ""} aria-pressed={view === "chronological"} onClick={() => onViewChange("chronological")}>Chronological</button>
+        </div>
+      </div>
+
+      {view === "albums" && albums.map((album, albumIndex) => {
+        const tracks = groupTracks(album.id).filter(matchesSearch);
+        if (searchTerms.length && !tracks.length) return null;
         return (
           <section className="tracklist-album-group" key={album.id}>
             <header
@@ -217,7 +329,12 @@ export default function TracksPage({
             >
               <div className="tracklist-album-heading-copy">
                 <div className="tracklist-album-heading-main">
-                  <h3>{albumTitle(album, albumIndex)}</h3>
+                  <div
+                    className="tracklist-album-title"
+                  >
+                    <AlbumArtwork album={album} />
+                    <h3>{albumTitle(album, albumIndex)}</h3>
+                  </div>
                   {album.description?.trim() && <p className="tracklist-album-description">{album.description}</p>}
                 </div>
                 {album.playlistUrl && (
@@ -267,7 +384,7 @@ export default function TracksPage({
                 item={item}
                 active={soundtrack}
                 canEdit={canEdit}
-                onOpen={() => onOpen(item)}
+                onOpen={() => onOpen(item, visibleTrackOrder, "albums")}
                 onEdit={() => onEdit(item)}
                 onDelete={() => onDelete(item.id)}
                 onDragStart={(event) => {
@@ -312,16 +429,16 @@ export default function TracksPage({
         );
       })}
 
-      {(unassignedTracks.length > 0 || albums.length === 0) && (
+      {view === "albums" && (visibleUnassignedTracks.length > 0 || (albums.length === 0 && !searchTerms.length)) && (
         <section className="tracklist-album-group" key="unassigned">
           <header className="tracklist-album-heading"><h3>{albums.length ? "Unassigned tracks" : "Tracks"}</h3></header>
-          {unassignedTracks.map((item) => (
+          {visibleUnassignedTracks.map((item) => (
             <TrackCard
               key={item.id}
               item={item}
               active={soundtrack}
               canEdit={canEdit}
-              onOpen={() => onOpen(item)}
+              onOpen={() => onOpen(item, visibleTrackOrder, "albums")}
               onEdit={() => onEdit(item)}
               onDelete={() => onDelete(item.id)}
               onDragStart={(event) => {
@@ -345,7 +462,7 @@ export default function TracksPage({
               dropPosition={trackDropTarget?.albumId === "" && trackDropTarget.trackId === item.id && draggedTrackId !== item.id ? trackDropTarget.position : undefined}
             />
           ))}
-          {!unassignedTracks.length && <p className="tracklist-album-empty">No tracks added yet.</p>}
+          {!visibleUnassignedTracks.length && <p className="tracklist-album-empty">No tracks added yet.</p>}
           <div
             className={`tracklist-album-drop-end${draggedTrackId && trackDropTarget?.albumId === "" && trackDropTarget.trackId === null ? " is-drop-target" : ""}`}
             onDragOver={(event) => {
@@ -361,6 +478,64 @@ export default function TracksPage({
               : ""}
           </div>
         </section>
+      )}
+      {view === "chronological" && (
+        <section className="tracklist-album-group chronological-track-list">
+          {visibleChronologicalTracks.map((item) => (
+            <TrackCard
+              key={item.id}
+              item={item}
+              active={soundtrack}
+              chronologicalNumber={chronologicalNumbers.get(item.id)}
+              canEdit={canEdit}
+              onOpen={() => onOpen(item, visibleTrackOrder, "chronological")}
+              onEdit={() => onEdit(item)}
+              onDelete={() => onDelete(item.id)}
+              onDragStart={(event) => {
+                setDraggedTrackId(item.id);
+                setTrackDropTarget(null);
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", item.id);
+              }}
+              onDragOver={(event) => {
+                if (!canEdit || !draggedTrackId) return;
+                event.preventDefault();
+                event.stopPropagation();
+                event.dataTransfer.dropEffect = "move";
+                setTrackDropTarget({ albumId: "__chronological__", trackId: item.id, position: positionFromPointer(event) });
+              }}
+              onDrop={(event) => finishChronologicalDrop(event, item.id, positionFromPointer(event))}
+              onDragEnd={() => {
+                setDraggedTrackId(null);
+                setTrackDropTarget(null);
+              }}
+              isDragging={draggedTrackId === item.id}
+              dropPosition={trackDropTarget?.albumId === "__chronological__" && trackDropTarget.trackId === item.id && draggedTrackId !== item.id ? trackDropTarget.position : undefined}
+            />
+          ))}
+          {!visibleChronologicalTracks.length && (
+            <p className="tracklist-album-empty">{searchTerms.length ? "No tracks match your search." : "No tracks added yet."}</p>
+          )}
+          {canEdit && visibleChronologicalTracks.length > 0 && (
+            <div
+              className={`tracklist-album-drop-end${draggedTrackId && trackDropTarget?.albumId === "__chronological__" && trackDropTarget.trackId === null ? " is-drop-target" : ""}`}
+              onDragOver={(event) => {
+                if (!draggedTrackId) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setTrackDropTarget({ albumId: "__chronological__", trackId: null, position: "after" });
+              }}
+              onDrop={(event) => finishChronologicalDrop(event, null, "after")}
+            >
+              {draggedTrackId && trackDropTarget?.albumId === "__chronological__" && trackDropTarget.trackId === null
+                ? "Drop here to move the track to the end"
+                : ""}
+            </div>
+          )}
+        </section>
+      )}
+      {view === "albums" && searchTerms.length > 0 && !soundtrack.tracks.some(matchesSearch) && (
+        <p className="tracklist-album-empty">No tracks match your search.</p>
       )}
       {albumForm && (
         <div className="modal-backdrop" onClick={() => setAlbumForm(null)}>
@@ -445,12 +620,39 @@ export default function TracksPage({
                   onChange={(event) => setAlbumForm((current) => current ? { ...current, order: event.target.value } : current)}
                 />
               </label>
-              <div className="modal-footer">
-                <button className="button button-ghost" type="button" onClick={() => setAlbumForm(null)}>Cancel</button>
-                <button className="button button-primary" type="submit" disabled={!albumForm.name.trim()}>
-                  {albumForm.id ? "Save album" : "Create album"}
-                </button>
-              </div>
+              {albumImportPrompt && (
+                <div className="playlist-import-prompt" role="group" aria-label="Import album tracks">
+                  <strong>Import the track list?</strong>
+                  <p>Soundtracker can add the tracks from this album or playlist, including their names, composers, and links.</p>
+                  <div className="playlist-import-actions">
+                    <button
+                      type="button"
+                      className="button button-ghost"
+                      disabled={importingAlbumTracks}
+                      onClick={() => void persistAlbumForm(false)}
+                    >
+                      Save without importing
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={importingAlbumTracks}
+                      onClick={() => void persistAlbumForm(true)}
+                    >
+                      {importingAlbumTracks ? "Importing tracks…" : "Import tracks and save"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {albumImportError && <p className="form-error">{albumImportError}</p>}
+              {!albumImportPrompt && (
+                <div className="modal-footer">
+                  <button className="button button-ghost" type="button" onClick={() => setAlbumForm(null)}>Cancel</button>
+                  <button className="button button-primary" type="submit" disabled={!albumForm.name.trim()}>
+                    {albumForm.id ? "Save album" : "Create album"}
+                  </button>
+                </div>
+              )}
             </form>
           </div>
         </div>

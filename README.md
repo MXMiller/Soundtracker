@@ -103,7 +103,9 @@ Authentication email confirmation and password recovery depend on Supabase Auth 
 
 - A way to specify when a leitmotif appears in the movie/episode/game. 
 - Comment section for open soundtracks. 
+- Report function for innappropriate/offensive comments/images. 
 - A way to approve or reject changes to open soundtracks, maybe semi-open soundtracks?
+- Custom linked images for story items, leitmotifs, and other things not tied to a linked album/playlist. 
 - Custom instruments/soundfonts for midi playback. 
 - Custom domain with page specific urls. 
 - More database storage and support for profile pictures or soundtrack cover art. 

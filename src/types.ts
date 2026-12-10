@@ -91,6 +91,7 @@ export interface Soundtrack {
   playlistLinks?: string[]
   albums?: SoundtrackAlbum[]
   albumOrder?: string[]
+  trackOrder?: string[]
   visibility: Visibility
   createdAt: string
   updatedAt: string
