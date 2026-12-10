@@ -18,11 +18,13 @@ On the web app, visitors without an account can browse open and public soundtrac
 
 ### Soundtracks
 
-A soundtrack has a title, one or more composers, an optional description, multiple playlist or album links with embedded players, a visibility setting, and an optional custom color. When a new playlist or album link is added, the owner can import its track list; supported imports add missing tracks with their title, artist/composer, and individual listening link. Its contents are organized into four views:
+A soundtrack has a title, one or more composers, an optional description, multiple playlist or album links, a visibility setting, and an optional custom color. Owners can create empty album/playlist sections or attach a listening link to each one. Albums and playlists can have a name, composer(s), description, and order; they can be edited, deleted, reordered, and opened on their streaming service. Tracklist sections group tracks by album or playlist, and track numbers are ordered within each section. Tracks can be dragged between sections. When a supported link is entered for a new album or track, Soundtracker can retrieve its name and creator/composer information and offer to fill those fields. Owners can also import a linked album or playlist's track list; supported imports add missing tracks with their title, artist/composer, and individual listening link.
+
+Its contents are organized into four views:
 
 - **Story view:** Characters, settings, themes, and other story items. Each can have a description, custom color, musical key, instruments, and associations with leitmotifs and tracks. Story items have individual detail pages.
 - **Leitmotifs:** Musical ideas with descriptions, separate optional sheet-music links and MIDI files, associated story items, and references to other leitmotifs. Users can upload a MIDI file up to 1 MB and set its bar count and time signature; the piano-roll visualizer shows bar lines and beat guides. Detail pages show both **References** and **Referenced by**.
-- **Tracklist:** Tracks have a number, title, composer(s), description, optional external listening link, and type: **Score**, **Song**, or **Musical Number**. Tracks can list leitmotif appearances with track and story timestamps or descriptions. The track type appears on the track detail page. Tracks sort by number and can be reordered by dragging or changing a track's number. New tracks use the soundtrack's composer(s) by default.
+- **Tracklist:** Tracks have a number, title, composer(s), description, optional external listening link, and type: **Score**, **Song**, or **Musical Number**. The track type appears on the track detail page. Tracks sort by number within their album or playlist and can be reordered by dragging, moving them between albums, or changing their track number. New tracks default to the album's composer(s), when set, or the soundtrack's composer(s). A track's play control opens its built-in player when its link supports playback; track detail pages also show the player. Leitmotif appearances can include timestamps and story descriptions, and supported players can seek to an appearance's timestamp.
 - **Whiteboard:** A navigable graph of story items, leitmotifs, tracks, and their associations. Nodes can be moved and linked; relationship labels can be edited. Filters show or hide node and relationship types. The board includes zoom, pan, fullscreen, a minimap, and a reset-to-default layout control.
 
 Soundtrack, story item, leitmotif, and track names can have custom colors. Users can drag to reorder their library, story items, and leitmotifs. Soundtrack and item pages include links to related items.
@@ -75,7 +77,7 @@ The deployed website uses Supabase Auth and PostgreSQL. The browser stores each 
 
 The repository's [`soundtracker-schema.sql`](soundtracker-schema.sql) is a normalized relational reference model. It is **not** the schema used by the current website, which stores the soundtrack contents in JSONB. The ERD below illustrates that normalized reference model, not the deployed document tables.
 
-Playlist import uses the `import-playlist` Supabase Edge Function. Deploy it with `supabase functions deploy import-playlist`. Add secrets in the Supabase dashboard or with `supabase secrets set`: Spotify import requires `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`; YouTube playlist import requires `YOUTUBE_DATA_API_KEY`. Apple Music album import uses the public iTunes lookup endpoint and does not need a secret. Imports currently support Spotify albums/playlists, YouTube playlists, and Apple Music albums. Other services still work as embedded players when supported, but their track lists cannot be imported yet.
+Playlist import uses the `import-playlist` Supabase Edge Function. Deploy it with `supabase functions deploy import-playlist`. Add secrets in the Supabase dashboard or with `supabase secrets set`: Spotify import requires `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`; YouTube playlist import requires `YOUTUBE_DATA_API_KEY`. Apple Music album import uses the public iTunes lookup endpoint and does not need a secret. Track-list imports currently support Spotify albums/playlists, YouTube playlists, and Apple Music albums. Link metadata lookup also supports Spotify, YouTube, SoundCloud, Mixcloud, and Apple Music. Track playback uses embedded players where a provider supports them; other links can still open on their source site.
 
 The repository does not currently include a complete first-time database setup script. It does include:
 
@@ -101,7 +103,6 @@ Authentication email confirmation and password recovery depend on Supabase Auth 
 
 - Custom domain with page specific urls. 
 - More database storage and support for profile pictures or soundtrack cover art. 
-- Optional embedded players for external music links. 
 - Comment section for open soundtracks. 
 - A way to approve or reject changes to open soundtracks, maybe semi-open soundtracks?
 - Custom instruments/soundfonts for midi playback. 

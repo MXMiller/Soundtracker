@@ -1781,6 +1781,29 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font: inherit;
 }
 
+.midi-volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #343431;
+  font-size: 13px;
+}
+
+.midi-volume-control input[type="range"] {
+  width: 112px;
+  margin: 0;
+  padding: 0;
+  accent-color: #292929;
+  cursor: pointer;
+}
+
+.midi-volume-control output {
+  min-width: 3em;
+  color: #62625e;
+  font-size: 12px;
+  text-align: right;
+}
+
 .midi-playback-caption {
   color: #62625e;
   font-size: 13px;

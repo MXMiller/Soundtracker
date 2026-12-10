@@ -298,9 +298,11 @@ export default function MidiVisualizer({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [tempo, setTempo] = useState("120");
+  const [volume, setVolume] = useState(75);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackError, setPlaybackError] = useState("");
   const audioContextRef = useRef<AudioContext | null>(null);
+  const masterGainRef = useRef<GainNode | null>(null);
   const audioNodesRef = useRef<OscillatorNode[]>([]);
   const completionTimerRef = useRef<number | null>(null);
   const playbackEndRef = useRef(0);
@@ -321,6 +323,7 @@ export default function MidiVisualizer({
     audioNodesRef.current = [];
     const context = audioContextRef.current;
     audioContextRef.current = null;
+    masterGainRef.current = null;
     if (context && context.state !== "closed") void context.close();
     pausedRef.current = false;
     setIsPlaying(false);
@@ -361,15 +364,19 @@ export default function MidiVisualizer({
       const context = new AudioContext();
       audioContextRef.current = context;
       await context.resume();
-      const partials = new Float32Array([0, 1, 0.42, 0.2, 0.1, 0.045]);
-      const phases = new Float32Array(partials.length);
-      const pianoWave = context.createPeriodicWave(phases, partials);
+      const masterGain = context.createGain();
+      masterGain.gain.value = volume / 100;
+      masterGain.connect(context.destination);
+      masterGainRef.current = masterGain;
       const selectedTempo = Number(tempo);
       const playbackTempo = Number.isFinite(selectedTempo) && selectedTempo > 0 ? selectedTempo : 120;
       setTempo(String(playbackTempo));
       const beatSeconds = 60 / playbackTempo;
       const startAt = context.currentTime + 0.04;
       const endBeat = midi.notes.reduce((maximum, note) => Math.max(maximum, note.endBeat), 0);
+      const partials = new Float32Array([0, 1, 0.42, 0.2, 0.1, 0.045]);
+      const phases = new Float32Array(partials.length);
+      const pianoWave = context.createPeriodicWave(phases, partials);
 
       for (const note of midi.notes) {
         const noteStart = startAt + note.startBeat * beatSeconds;
@@ -384,7 +391,7 @@ export default function MidiVisualizer({
         envelope.gain.setValueAtTime(0.045, noteEnd - 0.01);
         envelope.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
         oscillator.connect(envelope);
-        envelope.connect(context.destination);
+        envelope.connect(masterGain);
         oscillator.start(noteStart);
         oscillator.stop(noteEnd + 0.02);
         audioNodesRef.current.push(oscillator);
@@ -505,6 +512,27 @@ export default function MidiVisualizer({
               aria-label="MIDI playback tempo in beats per minute"
             />
             <span>BPM</span>
+          </label>
+          <label className="midi-volume-control">
+            <span>Volume</span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value={volume}
+              onChange={(event) => {
+                const nextVolume = Number(event.target.value);
+                setVolume(nextVolume);
+                const context = audioContextRef.current;
+                if (context && masterGainRef.current) {
+                  masterGainRef.current.gain.setTargetAtTime(nextVolume / 100, context.currentTime, 0.015);
+                }
+              }}
+              aria-label="MIDI playback volume"
+              aria-valuetext={`${volume}%`}
+            />
+            <output>{volume}%</output>
           </label>
         </div>
         {playbackError && <p className="midi-visualizer-error" role="status">{playbackError}</p>}
