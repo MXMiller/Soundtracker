@@ -1,4 +1,5 @@
 import {
+  AudioLines,
   BookOpen,
   FileText,
   Link2,
@@ -67,17 +68,27 @@ export default function AboutPageCards() {
           <article>
             <ListMusic size={19} />
             <h3>Track details</h3>
-            <p>Tracks can specify when and how leitmotifs appear.</p>
+            <p>Tracks can specify when and how leitmotifs appear, with timestamps that seek to the right moment in compatible players.</p>
+          </article>
+          <article>
+            <ListMusic size={19} />
+            <h3>Automatic album and track imports</h3>
+            <p>Import supported albums and playlists to add their tracks, composers or artists, and listening links. Importing a track can also fill in its title and album details.</p>
+          </article>
+          <article>
+            <AudioLines size={19} />
+            <h3>Built-in media players</h3>
+            <p>Play linked songs from track cards and details pages using embedded players for supported services such as YouTube, Spotify, and SoundCloud.</p>
+          </article>
+          <article>
+            <Music2 size={19} />
+            <h3>Sheet music and MIDI</h3>
+            <p>Leitmotifs can link to sheet music and display uploaded MIDI as a playable piano roll, with adjustable tempo and volume.</p>
           </article>
           <article>
             <FileText size={19} />
             <h3>Import and export</h3>
             <p>Soundtracks can be saved locally by exporting and importing them as .md files.</p>
-          </article>
-          <article>
-            <Music2 size={19} />
-            <h3>Sheet music and MIDI</h3>
-            <p>Leitmotifs can link to sheet music and display browser-accessible MIDI files as a piano roll.</p>
           </article>
         </div>
       </section>
