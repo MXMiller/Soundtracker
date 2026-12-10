@@ -1043,12 +1043,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 .entity-page-hero {
+  align-items: start;
   border-bottom: 1px solid #cfc7b8;
   padding: 0 0 24px;
-}
-
-.entity-page-hero.track-detail-hero {
-  align-items: start;
 }
 
 .entity-page-actions {

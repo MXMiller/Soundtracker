@@ -209,7 +209,7 @@ export function EntityDetailContent({
       <button className="back-link" onClick={onBack}>
         <ArrowLeft size={15} /> Back to <span style={{ color: backLabelColor }}>{backLabel}</span>
       </button>
-      <section className={`entity-page-hero${!isStory && !isMotif ? " track-detail-hero" : ""}`}>
+      <section className="entity-page-hero">
         <div
           className={`detail-banner music-staff-banner ${isStory ? "detail-story" : isMotif ? "detail-motif" : "detail-track"}${trackArtwork ? " has-cover-art" : ""}`}
           style={{
