@@ -22,6 +22,7 @@ Web app URL: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller
 ### Community and discovery
 
 - Discuss soundtracks you can access with comments and replies. Creators can turn comments off for each soundtrack; users can delete their own comments and report comments, soundtracks, profiles, or messages.
+- Moderators can maintain a blocked-word and phrase list. Supabase rejects new comments, messages, profile text, and soundtrack text that matches a listed term, including case and punctuation changes, spaced-out letters, and repeated letters.
 - Mention a user with `@username` in a comment to notify them. Limits are 12 comments per user per minute, 20 direct messages per minute, 100 follows per hour, and 10 reports per hour.
 - Add up to 12 general tags and structured genre, medium, mood, and project-status values. Explore searches soundtrack details and all tags, offers filters for each category and visibility, and sorts by recent updates or favorites.
 - The soundtrack header shows its owner and people with view or edit access, and recent soundtrack updates are attributed to their editor. Sharing remains controlled by the soundtrack owner.
@@ -87,14 +88,14 @@ Do not put Supabase service-role keys, secret keys, or management tokens in `VIT
 
 The deployed website uses Supabase Auth and PostgreSQL. The browser stores each complete soundtrack as JSONB in `soundtracker_soundtrack_documents`; supporting tables store sharing permissions (`soundtracker_document_access`), favorites (`soundtracker_favorites`), and each user's library order (`soundtracker_user_library_order`). Social features add separate tables for follows, blocks, comments, notifications, activity, direct messages, and content reports. The `soundtracker_popular_soundtracks` view exposes aggregate favorite counts for discovery without exposing who favorited a soundtrack. Profile data is stored separately, and the `public_profiles` view exposes profile details without exposing email addresses. Row Level Security controls access to these tables.
 
-For a new Supabase setup, run [`supabase/migrations/20261214180000_add_social_features.sql`](supabase/migrations/20261214180000_add_social_features.sql), [`supabase/migrations/20261214190000_profile_privacy_and_follow_requests.sql`](supabase/migrations/20261214190000_profile_privacy_and_follow_requests.sql), [`supabase/migrations/20261214200000_detailed_soundtrack_activity.sql`](supabase/migrations/20261214200000_detailed_soundtrack_activity.sql), and [`supabase/migrations/20261214210000_entity_activity_ids.sql`](supabase/migrations/20261214210000_entity_activity_ids.sql) in order in the Supabase SQL Editor. If the first three migrations are already installed, run only the entity-activity migration. These migrations add the social tables, public/private profile rules, follow requests, notification triggers, item-level activity history, and comment/message rate limits. To enable the in-app Moderation page for an administrator, add their Supabase Auth user ID to `soundtracker_moderators` from the SQL Editor:
+For a new Supabase setup, apply the migrations in `supabase/migrations` in timestamp order. If the social features are already installed, apply any newer migrations that are not yet applied. They add the social tables, profile rules, activity history, discussion permissions, rate limits, and blocked-word moderation. To enable the in-app Moderation page for an administrator, add their Supabase Auth user ID to `soundtracker_moderators` from the SQL Editor:
 
 ```sql
 insert into public.soundtracker_moderators (user_id)
 values ('YOUR_AUTH_USER_ID');
 ```
 
-Moderators can review reports, remove reported comments or messages, and change report status. This is a review queue, not an automated account suspension system.
+Moderators can review reports, remove reported comments or messages, change report status, and manage blocked words and phrases. The blocked-term list starts empty; moderators add the terms to enforce from the Moderation page. Matching ignores capitalization and punctuation, catches letters separated by spaces and repeated letters, and checks whole words and phrases to reduce accidental matches. This is a content filter and report queue, not an automated account suspension system.
 
 The repository's [`soundtracker-schema.sql`](soundtracker-schema.sql) is a normalized relational reference model. It is **not** the schema used by the current website, which stores the soundtrack contents in JSONB. The ERD below illustrates that normalized reference model, not the deployed document tables.
 

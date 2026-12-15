@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, Check, Flag, MessageCircle, Plus, Search, Send, Users, X } from "lucide-react";
+import { Bell, Check, Flag, MessageCircle, Plus, Search, Send, ShieldAlert, Trash2, Users, X } from "lucide-react";
 import type { Soundtrack, SoundtrackEntity, SoundtrackSection } from "../types";
 import type { UserProfile } from "../types/supabase";
 import { supabase } from "../lib/supabase";
@@ -9,6 +9,7 @@ export type SocialPageKind = "following" | "notifications" | "messages" | "moder
 type Notice = { id: string; actor_id: string | null; notification_type: string; soundtrack_id: string | null; metadata?: Record<string, unknown>; created_at: string; read_at: string | null };
 type Message = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string; read_at: string | null };
 type Report = { id: string; reporter_id: string; target_type: string; target_id: string; reason: string; details: string; status: string; created_at: string };
+type ModerationTerm = { id: string; term: string; created_at: string };
 type Activity = { id: string; actor_id: string | null; soundtrack_id: string; activity_type: string; metadata: Record<string, string> | null; created_at: string };
 const FEED_ACTIVITY_TYPES = ["soundtrack_published", "soundtrack_updated", "entity_added", "entity_deleted"];
 
@@ -33,6 +34,8 @@ export default function SocialPage({
   const [notices, setNotices] = useState<Notice[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [moderationTerms, setModerationTerms] = useState<ModerationTerm[]>([]);
+  const [newModerationTerm, setNewModerationTerm] = useState("");
   const [activities, setActivities] = useState<Activity[]>([]);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [draft, setDraft] = useState("");
@@ -91,6 +94,11 @@ export default function SocialPage({
           if (queryError) setError(queryError.message);
           setReports((data || []) as Report[]);
         });
+      void supabase.from("soundtracker_moderation_terms").select("id, term, created_at")
+        .order("term", { ascending: true }).then(({ data, error: queryError }) => {
+          if (queryError) setError(queryError.message);
+          setModerationTerms((data || []) as ModerationTerm[]);
+        });
     }
   }, [kind, userId, initialContactId, isModerator, followedIds.join(","), favoriteIds.join(",")]);
 
@@ -131,10 +139,34 @@ export default function SocialPage({
     else await updateReportStatus(report, "resolved");
   }
 
+  async function addModerationTerm(event: React.FormEvent) {
+    event.preventDefault();
+    const term = newModerationTerm.trim();
+    if (!term) return;
+    setBusy(true);
+    setError("");
+    const { data, error: insertError } = await supabase.from("soundtracker_moderation_terms")
+      .insert({ term, created_by: userId })
+      .select("id, term, created_at")
+      .single();
+    if (insertError) setError(insertError.message.includes("duplicate") ? "That word or phrase is already on the list." : insertError.message);
+    else {
+      setModerationTerms((all) => [...all, data as ModerationTerm].sort((a, b) => a.term.localeCompare(b.term)));
+      setNewModerationTerm("");
+    }
+    setBusy(false);
+  }
+
+  async function removeModerationTerm(term: ModerationTerm) {
+    const { error: deleteError } = await supabase.from("soundtracker_moderation_terms").delete().eq("id", term.id);
+    if (deleteError) setError(deleteError.message);
+    else setModerationTerms((all) => all.filter((item) => item.id !== term.id));
+  }
+
   const title = kind === "following" ? "Following" : kind === "notifications" ? "Notifications" : kind === "messages" ? "Messages" : "Moderation";
   const icon = kind === "following" ? <Users size={19} /> : kind === "notifications" ? <Bell size={19} /> : kind === "messages" ? <MessageCircle size={19} /> : <Flag size={19} />;
   return <div className="content library-page social-page">
-    <div className="welcome-row"><div><h1>{title}</h1><p>{kind === "following" ? "Updates from people and soundtracks you follow." : kind === "notifications" ? "Follows, comments, soundtrack shares, and messages." : kind === "moderation" ? "Review reports about users, soundtracks, comments, and messages." : "Private conversations with other Soundtracker users."}</p></div></div>
+    <div className="welcome-row"><div><h1>{title}</h1><p>{kind === "following" ? "Updates from people and soundtracks you follow." : kind === "notifications" ? "Follows, comments, soundtrack shares, and messages." : kind === "moderation" ? "Review reports and manage blocked words and phrases." : "Private conversations with other Soundtracker users."}</p></div></div>
     {kind === "following" && <section className="following-feed-section">
       <div className="section-toolbar"><div className="list-title"><h2>Following feed</h2></div><span>{followedActivity.length} updates</span></div>
       {followedActivity.length ? <div className="social-list">{followedActivity.map((activity) => {
@@ -166,11 +198,25 @@ export default function SocialPage({
       <aside className="messages-contacts"><button className="button button-outline start-conversation-button" onClick={() => { setSearchOpen((open) => !open); setSearch(""); }}><Plus size={15}/>{searchOpen ? "Close search" : "Start a conversation"}</button>{searchOpen && <div className="message-user-search"><label className="field"><span>Search for a user</span><div className="search-input-wrap"><Search size={15}/><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Enter a username" /></div></label>{search.trim().length >= 2 ? searchResults.length ? searchResults.map((profile) => <button key={profile.id} className="message-search-result" onClick={() => { setSelectedUserId(profile.id); setSearchOpen(false); setSearch(""); }}><span className="social-avatar">{profile.username.slice(0, 2).toUpperCase()}</span>{profile.username}</button>) : <p className="social-empty">No users match that search.</p> : <p className="social-empty"></p>}</div>}<div className="message-conversation-list">{conversations.map((profile) => <button key={profile.id} className={selectedUserId === profile.id ? "selected" : ""} onClick={() => setSelectedUserId(profile.id)}><span className="social-avatar">{profile.username.slice(0, 2).toUpperCase()}</span>{profile.username}</button>)}</div></aside>
       <section className="message-thread">{selectedUserId ? <><h2>{profiles.find((profile) => profile.id === selectedUserId)?.username || "Conversation"}</h2><div className="message-list">{messages.filter((message) => message.sender_id === selectedUserId || message.recipient_id === selectedUserId).map((message) => <p className={message.sender_id === userId ? "mine" : ""} key={message.id}>{message.body}<small>{new Date(message.created_at).toLocaleString()}</small>{message.sender_id !== userId && <button className="message-report" onClick={() => onReport("message", message.id)}>Report</button>}</p>)}</div><form onSubmit={sendMessage}><input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder="Write a message" /><button className="button button-primary" disabled={busy || !draft.trim()}><Send size={15} /> Send</button></form></> : <div className="messages-empty-state"><MessageCircle size={28}/><h2>{conversations.length ? "Choose a conversation" : "No conversations yet"}</h2><p>{conversations.length ? "Select a conversation or start a new one." : "Start a conversation by searching for a Soundtracker user."}</p><button className="button button-primary" onClick={() => { setSearchOpen(true); setSearch(""); }}><Plus size={15}/> Start a conversation</button></div>}</section>
     </div>}
-    {kind === "moderation" && (isModerator ? <div className="moderation-queue">{reports.length ? reports.map((report) => <article className="moderation-report" key={report.id}>
+    {kind === "moderation" && (isModerator ? <>
+      <section className="blocked-terms-panel">
+        <div className="section-toolbar"><div className="list-title"><h2><ShieldAlert size={18}/> Blocked words and phrases</h2></div><span>{moderationTerms.length} terms</span></div>
+        <p className="blocked-terms-help">New comments, messages, profile names and descriptions, and soundtrack text containing a listed term will be rejected. Matching ignores capitalization and punctuation, catches letters separated by spaces, and reduces repeated letters.</p>
+        <form className="blocked-term-form" onSubmit={(event) => void addModerationTerm(event)}>
+          <input value={newModerationTerm} onChange={(event) => setNewModerationTerm(event.target.value)} minLength={2} maxLength={100} placeholder="Add a blocked word or phrase" aria-label="Blocked word or phrase" />
+          <button className="button button-primary" type="submit" disabled={busy || !newModerationTerm.trim()}><Plus size={15}/> Add term</button>
+        </form>
+        {moderationTerms.length ? <ul className="blocked-term-list">{moderationTerms.map((term) => <li key={term.id}><span>{term.term}</span><button type="button" className="icon-button" aria-label={`Remove ${term.term} from blocked terms`} title="Remove blocked term" onClick={() => void removeModerationTerm(term)}><Trash2 size={15}/></button></li>)}</ul> : <p className="social-empty">No blocked terms have been added yet. Add terms above to start filtering content.</p>}
+      </section>
+      <section className="moderation-queue">
+        <div className="section-toolbar"><div className="list-title"><h2>Reports</h2></div><span>{reports.length} reports</span></div>
+        {reports.length ? reports.map((report) => <article className="moderation-report" key={report.id}>
       <div className="moderation-report-heading"><strong>{report.target_type} report</strong><span>{report.status}</span><small>{new Date(report.created_at).toLocaleString()}</small></div>
       <p><b>Reason:</b> {report.reason}</p><p><b>Reported item:</b> {report.target_id}</p><small>Submitted by {profiles.find((profile) => profile.id === report.reporter_id)?.username || "a user"}</small>
       <div className="moderation-actions">{(report.target_type === "comment" || report.target_type === "message") && <button onClick={() => void removeReportedContent(report)}>Remove {report.target_type}</button>}<button onClick={() => void updateReportStatus(report, "reviewing")}>Mark reviewing</button><button onClick={() => void updateReportStatus(report, "resolved")}>Resolve</button><button onClick={() => void updateReportStatus(report, "dismissed")}>Dismiss</button></div>
-    </article>) : <p className="social-empty">No reports have been submitted.</p>}</div> : <p className="social-empty">This page is available to Soundtracker moderators.</p>)}
+        </article>) : <p className="social-empty">No reports have been submitted.</p>}
+      </section>
+    </> : <p className="social-empty">This page is available to Soundtracker moderators.</p>)}
     {error && <p className="form-error" role="alert">{error}</p>}
   </div>;
 }
