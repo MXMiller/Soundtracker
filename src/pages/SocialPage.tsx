@@ -201,7 +201,7 @@ export default function SocialPage({
     {kind === "moderation" && (isModerator ? <>
       <section className="blocked-terms-panel">
         <div className="section-toolbar"><div className="list-title"><h2><ShieldAlert size={18}/> Blocked words and phrases</h2></div><span>{moderationTerms.length} terms</span></div>
-        <p className="blocked-terms-help">New comments, messages, profile names and descriptions, and soundtrack text containing a listed term will be rejected. Matching ignores capitalization and punctuation, catches letters separated by spaces, and reduces repeated letters.</p>
+        <p className="blocked-terms-help">New comments, messages, profile names and descriptions, and soundtrack text containing a listed term will be rejected, even inside a longer word. Matching catches spaced or repeated letters, symbol masking, and common lookalike substitutions such as 5 for s, 1 for l, and v for u.</p>
         <form className="blocked-term-form" onSubmit={(event) => void addModerationTerm(event)}>
           <input value={newModerationTerm} onChange={(event) => setNewModerationTerm(event.target.value)} minLength={2} maxLength={100} placeholder="Add a blocked word or phrase" aria-label="Blocked word or phrase" />
           <button className="button button-primary" type="submit" disabled={busy || !newModerationTerm.trim()}><Plus size={15}/> Add term</button>

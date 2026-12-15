@@ -22,7 +22,7 @@ Web app URL: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller
 ### Community and discovery
 
 - Discuss soundtracks you can access with comments and replies. Creators can turn comments off for each soundtrack; users can delete their own comments and report comments, soundtracks, profiles, or messages.
-- Moderators can maintain a blocked-word and phrase list. Supabase rejects new comments, messages, profile text, and soundtrack text that matches a listed term, including case and punctuation changes, spaced-out letters, and repeated letters.
+- Moderators can maintain a blocked-word and phrase list. Supabase rejects new comments, messages, profile text, and soundtrack text that matches a listed term, including when it appears inside a longer word or uses case/punctuation changes, spaced-out or repeated letters, symbol masking, or common lookalike substitutions.
 - Mention a user with `@username` in a comment to notify them. Limits are 12 comments per user per minute, 20 direct messages per minute, 100 follows per hour, and 10 reports per hour.
 - Add up to 12 general tags and structured genre, medium, mood, and project-status values. Explore searches soundtrack details and all tags, offers filters for each category and visibility, and sorts by recent updates or favorites.
 - The soundtrack header shows its owner and people with view or edit access, and recent soundtrack updates are attributed to their editor. Sharing remains controlled by the soundtrack owner.
@@ -95,7 +95,7 @@ insert into public.soundtracker_moderators (user_id)
 values ('YOUR_AUTH_USER_ID');
 ```
 
-Moderators can review reports, remove reported comments or messages, change report status, and manage blocked words and phrases. The blocked-term list starts empty; moderators add the terms to enforce from the Moderation page. Matching ignores capitalization and punctuation, catches letters separated by spaces and repeated letters, and checks whole words and phrases to reduce accidental matches. This is a content filter and report queue, not an automated account suspension system.
+Moderators can review reports, remove reported comments or messages, change report status, and manage blocked words and phrases. The blocked-term list starts empty; moderators add the terms to enforce from the Moderation page. Matching ignores capitalization and punctuation, catches embedded terms, spaced and repeated letters, symbol masking, and common lookalike substitutions. This is a content filter and report queue, not an automated account suspension system.
 
 The repository's [`soundtracker-schema.sql`](soundtracker-schema.sql) is a normalized relational reference model. It is **not** the schema used by the current website, which stores the soundtrack contents in JSONB. The ERD below illustrates that normalized reference model, not the deployed document tables.
 
