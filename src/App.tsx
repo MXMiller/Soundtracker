@@ -390,6 +390,8 @@ function App() {
     }
   });
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const soundtrackDataLoadedForUser = useRef<string | null>(null);
+  const soundtrackPersistedSnapshotForUser = useRef<{ userId: string; value: string } | null>(null);
   const [popularCounts, setPopularCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!authReady || offlineMode) return;
@@ -464,6 +466,10 @@ function App() {
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+        setAuthMessage("");
+        setToast("");
+      }
       setAuthReady(true);
       setProfileViewId(null);
       if (!nextSession) setPage("explore");
@@ -494,6 +500,8 @@ function App() {
 
   useEffect(() => {
     if (offlineMode) {
+      soundtrackDataLoadedForUser.current = null;
+      soundtrackPersistedSnapshotForUser.current = null;
       setDataReady(false);
       let workspace = offlineBootstrap;
       try {
@@ -516,6 +524,8 @@ function App() {
       return;
     }
     if (!session?.user.id) {
+      soundtrackDataLoadedForUser.current = null;
+      soundtrackPersistedSnapshotForUser.current = null;
       setSoundtracks([]);
       setProfiles([]);
       setFavoriteIds([]);
@@ -557,6 +567,8 @@ function App() {
     }
     let cancelled = false;
     const userId = session.user.id;
+    soundtrackDataLoadedForUser.current = null;
+    soundtrackPersistedSnapshotForUser.current = null;
     setDataReady(false);
     Promise.all([
       supabase.from("soundtracker_soundtrack_documents").select("id, owner_id, owner_name, name, visibility, library_order, payload, updated_at"),
@@ -594,7 +606,7 @@ function App() {
         });
       missingOrderRows.forEach((row) => userOrder.set(row.id, nextOrder++));
       if (libraryOrderResult.error) setAuthMessage(`Could not load library order: ${libraryOrderResult.error.message}`);
-      setSoundtracks(documentRows.map((row) => ({
+      const loadedSoundtracks = documentRows.map((row) => ({
         ...normalizeStoryItemTypes(row.payload),
         id: row.id,
         ownerId: row.owner_id,
@@ -605,9 +617,12 @@ function App() {
         userLibraryOrder: userOrder.get(row.id),
         updatedAt: row.updated_at,
         collaborators: accessBySoundtrack.get(row.id) || {},
-      })));
+      }));
+      setSoundtracks(loadedSoundtracks);
       if (favoritesResult.error) setAuthMessage(`Could not load favorites: ${favoritesResult.error.message}`);
       setFavoriteIds((favoritesResult.data || []).map((row) => row.soundtrack_id));
+      soundtrackDataLoadedForUser.current = userId;
+      soundtrackPersistedSnapshotForUser.current = { userId, value: JSON.stringify(loadedSoundtracks) };
       setDataReady(true);
     }).catch((error: unknown) => {
       if (!cancelled) {
@@ -620,6 +635,12 @@ function App() {
 
   useEffect(() => {
     if (offlineMode || !session?.user.id || !dataReady) return;
+    const userId = session.user.id;
+    if (soundtrackDataLoadedForUser.current !== userId) return;
+    const currentSnapshot = JSON.stringify(soundtracks);
+    const previousSnapshot = soundtrackPersistedSnapshotForUser.current;
+    if (!previousSnapshot || previousSnapshot.userId !== userId || previousSnapshot.value === currentSnapshot) return;
+    soundtrackPersistedSnapshotForUser.current = { userId, value: currentSnapshot };
     const rows = soundtracks.map((item) => {
       const payload = { ...item };
       delete payload.userLibraryOrder;
@@ -644,12 +665,12 @@ function App() {
     void (async () => {
       if (ownedRows.length) {
         const { error } = await supabase.from("soundtracker_soundtrack_documents").upsert(ownedRows);
-        if (error) setAuthMessage(`Could not save soundtrack changes: ${error.message}`);
+        if (error) reportPersistenceError(`Could not save soundtrack changes: ${error.message}`);
       }
       for (const row of editableRows) {
         const { id, ...values } = row;
         const { error } = await supabase.from("soundtracker_soundtrack_documents").update(values).eq("id", id);
-        if (error) setAuthMessage(`Could not save soundtrack changes: ${error.message}`);
+        if (error) reportPersistenceError(`Could not save soundtrack changes: ${error.message}`);
       }
       if (orderRows.length) {
         const { error } = await supabase.from("soundtracker_user_library_order").upsert(orderRows);
@@ -1176,6 +1197,14 @@ function App() {
   function showToast(message: string) {
     setCreatedItemNotice(null);
     setToast(message);
+  }
+  function reportPersistenceError(message: string) {
+    if (/This text contains a word or phrase that is not allowed/i.test(message)) {
+      setAuthMessage("");
+      showToast(message);
+      return;
+    }
+    setAuthMessage(message);
   }
   function openCreateItemPicker() {
     if (requireSignIn("Sign in or create an account to add items to your soundtracks.")) return;
@@ -1720,13 +1749,13 @@ function App() {
       .select("id, username, description, profile_image_file_path, avatar_color")
       .single();
     if (error) {
-      setAuthMessage(`Could not save profile: ${error.message}`);
+      reportPersistenceError(`Could not save profile: ${error.message}`);
       throw error;
     }
     const { error: settingsError } = await supabase.from("soundtracker_profile_settings")
       .upsert({ user_id: currentUser.id, is_public: values.profileIsPublic, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (settingsError) {
-      setAuthMessage(`Could not save profile visibility: ${settingsError.message}`);
+      reportPersistenceError(`Could not save profile visibility: ${settingsError.message}`);
       throw settingsError;
     }
     setProfilePrivacy((all) => ({ ...all, [currentUser.id]: values.profileIsPublic }));

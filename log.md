@@ -10,4 +10,5 @@
 | 12/08/26 | 1 hrs  | Visual/layout tweaks. | 
 | 12/09/26 | 8 hrs  | Visual tweaks. More leitmotif/track fields. Added midi playback for leitmotifs. Added built-in media players. Added automatic playlist/album track list imports. |
 | 12/10/26 | 2 hrs  | Added imported album art. |
-| 12/14/26 | 9 hrs. | Added dark mode. Added change history for soundtracks and items. Added followers, update feed, messaging, comments, notifications. Added basic automated moderation to detect slurs. |
+| 12/14/26 | 9 hrs  | Added dark mode. Added change history for soundtracks and items. Added followers, update feed, messaging, comments, notifications. Added basic automated moderation to detect slurs. Bot tests on a local version. |
+| 12/15/26 | 1 hrs  | Bot tests on the live website with test accounts. |
