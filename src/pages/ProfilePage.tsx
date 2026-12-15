@@ -63,7 +63,7 @@ export default function ProfilePage({
   const [connectionList, setConnectionList] = useState<"followers" | "following">("followers");
   const [username, setUsername] = useState(profile.username);
   const [description, setDescription] = useState(profile.description || "");
-  const [avatarColor, setAvatarColor] = useState(profile.avatar_color || "");
+  const [avatarColor, setAvatarColor] = useState(profile.avatar_color || "#c7c7c7");
   const [visibility, setVisibility] = useState(profileIsPublic);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -90,7 +90,7 @@ export default function ProfilePage({
     if (busy) return;
     setUsername(profile.username);
     setDescription(profile.description || "");
-    setAvatarColor(profile.avatar_color || "");
+    setAvatarColor(profile.avatar_color || "#c7c7c7");
     setVisibility(profileIsPublic);
     setSaveError("");
     setPasswordEmailSent(false);
@@ -167,7 +167,7 @@ export default function ProfilePage({
             <button type="button" role="tab" aria-selected={connectionList === "following"} className={connectionList === "following" ? "active" : ""} onClick={() => setConnectionList("following")}>Following · {followingProfiles.length}</button>
           </div>
           <section className="profile-follow-lists profile-connections-page">
-            <div>{(connectionList === "followers" ? followerProfiles : followingProfiles).length ? (connectionList === "followers" ? followerProfiles : followingProfiles).map((person) => <button key={person.id} onClick={() => onOpenProfile(person.id)}>{person.username}</button>) : <p>{connectionList === "followers" ? "No followers yet." : "Not following anyone yet."}</p>}</div>
+            <div>{(connectionList === "followers" ? followerProfiles : followingProfiles).length ? (connectionList === "followers" ? followerProfiles : followingProfiles).map((person) => <button type="button" key={person.id} onClick={() => { setConnectionsOpen(false); onOpenProfile(person.id); }}>{person.username}</button>) : <p>{connectionList === "followers" ? "No followers yet." : "Not following anyone yet."}</p>}</div>
           </section>
         </>
       ) : editing && isOwnProfile ? (

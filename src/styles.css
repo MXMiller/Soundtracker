@@ -1790,6 +1790,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   line-height: 1.5;
 }
 
+.report-reason-input {
+  min-height: 36px;
+  max-height: 180px;
+  resize: none !important;
+  overflow-y: hidden;
+}
+
 .field select {
   color: #625d57;
 }

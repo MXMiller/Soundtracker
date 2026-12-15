@@ -231,8 +231,8 @@ function soundtrackSearchScore(soundtrack: Soundtrack, query: string) {
 }
 
 function profileAvatarStyle(color?: string | null): CSSProperties | undefined {
-  if (!color) return undefined;
-  return { backgroundColor: color, color: contrastingInk(color) };
+  const avatarColor = color || "#c7c7c7";
+  return { backgroundColor: avatarColor, color: contrastingInk(avatarColor) };
 }
 
 function App() {
@@ -2049,7 +2049,7 @@ function App() {
   async function submitContentReport(event: React.FormEvent) {
     event.preventDefault();
     if (!session || !reportTarget || reportReason.trim().length < 2) return;
-    const { error } = await supabase.from("soundtracker_content_reports").insert({ reporter_id: session.user.id, target_type: reportTarget.type, target_id: reportTarget.id, reason: reportReason.trim().slice(0, 80) });
+    const { error } = await supabase.from("soundtracker_content_reports").insert({ reporter_id: session.user.id, target_type: reportTarget.type, target_id: reportTarget.id, reason: reportReason.trim() });
     setReportTarget(null);
     setToast(error ? `Could not submit report: ${error.message}` : "Report sent to the Soundtracker moderation team.");
   }
@@ -2298,10 +2298,11 @@ function App() {
           kind={socialPage}
           isModerator={isModerator}
           initialContactId={socialMessageTargetId}
+          ownProfileColor={currentProfile.avatar_color}
           userId={currentUser.id}
-          profiles={profiles.filter((profile) => !blockedUserIds.includes(profile.id) && (profilePrivacy[profile.id] !== false || followRows.some((row) => row.status === "accepted" && row.follower_id === currentUser.id && row.followed_id === profile.id)))}
+          profiles={profiles.filter((profile) => socialPage === "moderation" && isModerator || (!blockedUserIds.includes(profile.id) && (profilePrivacy[profile.id] !== false || followRows.some((row) => row.status === "accepted" && row.follower_id === currentUser.id && row.followed_id === profile.id)))}
           followedIds={followRows.filter((row) => row.follower_id === currentUser.id && row.status === "accepted").map((row) => row.followed_id)}
-          soundtracks={soundtracks.filter((item) => !blockedUserIds.includes(item.ownerId))}
+          soundtracks={soundtracks.filter((item) => socialPage === "moderation" && isModerator || !blockedUserIds.includes(item.ownerId))}
           favoriteIds={favoriteIds}
           onReport={reportContent}
           onNotify={showToast}
@@ -2320,6 +2321,7 @@ function App() {
             }
           }}
           onOpenProfile={(userId) => { setSocialPage(null); openProfile(userId); }}
+          onOpenMessageThread={(userId) => openSocialPage("messages", userId)}
         /> : <AppPageRouter
           page={page}
           popularCounts={popularCounts}
@@ -2506,7 +2508,14 @@ function App() {
           <div className="modal-head"><div><div className="eyebrow muted-eyebrow">COMMUNITY SAFETY</div><h2 id="report-title">Report {reportTarget.type}</h2></div><button className="icon-button" type="button" onClick={() => setReportTarget(null)} aria-label="Close"><X size={18}/></button></div>
           <form className="modal-form" onSubmit={submitContentReport}>
             <p className="modal-intro">Tell the moderation team what concerns you. Reports are private.</p>
-            <Field label="Reason *"><input required minLength={2} maxLength={80} value={reportReason} onChange={(event) => setReportReason(event.target.value)} placeholder="Spam, harassment, or other concern" /></Field>
+            <Field label="Reason *"><textarea className="report-reason-input" required minLength={2} rows={1} value={reportReason} onChange={(event) => {
+              setReportReason(event.target.value);
+              const field = event.currentTarget;
+              field.style.height = "auto";
+              const maxHeight = 180;
+              field.style.height = `${Math.min(field.scrollHeight, maxHeight)}px`;
+              field.style.overflowY = field.scrollHeight > maxHeight ? "auto" : "hidden";
+            }} placeholder="Spam, harassment, or other concern" /></Field>
             <div className="modal-footer"><button className="button button-ghost" type="button" onClick={() => setReportTarget(null)}>Cancel</button><button className="button button-primary" type="submit"><Flag size={15}/> Submit report</button></div>
           </form>
         </section>

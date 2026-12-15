@@ -12,7 +12,7 @@ CREATE TABLE public.profiles (
     username VARCHAR(50) NOT NULL UNIQUE,
     email VARCHAR(254) NOT NULL UNIQUE,
     profile_image_file_path TEXT,
-    avatar_color TEXT,
+    avatar_color TEXT DEFAULT '#c7c7c7',
     description TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
