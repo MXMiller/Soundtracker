@@ -4,6 +4,7 @@ import {
   BookOpen,
   Clock3,
   FileDown,
+  Flag,
   Heart,
   Music2,
   Pencil,
@@ -20,6 +21,9 @@ import StoryItemsPage from "./StoryItemsPage";
 import LeitmotifsPage from "./LeitmotifsPage";
 import TracksPage from "./TracksPage";
 import WhiteboardPage from "./WhiteboardPage";
+import SoundtrackDiscussion from "../components/SoundtrackDiscussion";
+import SoundtrackActivity from "../components/SoundtrackActivity";
+import type { UserProfile } from "../types/supabase";
 
 interface SoundtrackPageProps {
   soundtrack: Soundtrack;
@@ -52,6 +56,11 @@ interface SoundtrackPageProps {
   onAssociateBoardNodes: (source: { id: string; kind: BoardNodeKind }, target: { id: string; kind: BoardNodeKind }) => boolean;
   onSaveBoardPositions: (positions: BoardPositions) => void;
   onSetBoardEdgeLabel: (edgeKey: string, label: string) => void;
+  currentUserId: string;
+  signedIn: boolean;
+  profiles: UserProfile[];
+  onSignIn: () => void;
+  onReport: (targetType: "user" | "soundtrack" | "comment", targetId: string) => void;
 }
 
 const sectionHeading: Record<
@@ -116,6 +125,11 @@ export default function SoundtrackPage({
   onAssociateBoardNodes,
   onSaveBoardPositions,
   onSetBoardEdgeLabel,
+  currentUserId,
+  signedIn,
+  profiles,
+  onSignIn,
+  onReport,
 }: SoundtrackPageProps) {
   const [trackSearches, setTrackSearches] = useState<Record<string, string>>({});
   const [tracklistViews, setTracklistViews] = useState<Record<string, "albums" | "chronological">>({});
@@ -194,6 +208,8 @@ export default function SoundtrackPage({
               <Pencil className="action-edit-icon" size={16} />
             </button>
           )}
+          {signedIn && <button className="icon-button" aria-label="Report soundtrack" title="Report soundtrack" onClick={() => onReport("soundtrack", soundtrack.id)}><Flag size={16}/></button>}
+
           <button className="icon-button" aria-label="Export Markdown" title="Export Markdown" onClick={() => exportMarkdown(soundtrack)}>
             <FileDown size={16} />
           </button>
@@ -214,6 +230,15 @@ export default function SoundtrackPage({
           )}
         </div>
       </section>
+
+      {Object.keys(soundtrack.collaborators || {}).length > 0 && <section className="soundtrack-contributors" aria-label="People with access">
+        <strong>People with access</strong>
+        <button onClick={() => onOpenProfile(soundtrack.ownerId)}>{soundtrack.ownerName} <small>Owner</small></button>
+        {Object.entries(soundtrack.collaborators).map(([userId, permission]) => <button key={userId} onClick={() => onOpenProfile(userId)}>
+          {profiles.find((profile) => profile.id === userId)?.username || "Collaborator"}<small>{permission === "edit" ? "Can edit" : "Can view"}</small>
+        </button>)}
+      </section>}
+      <SoundtrackActivity soundtrackId={soundtrack.id} profiles={profiles} signedIn={signedIn && !offlineMode}/>
 
       <div className="workspace-tabs">
         <button
@@ -313,6 +338,21 @@ export default function SoundtrackPage({
           />
         )}
       </section>}
+
+      <SoundtrackDiscussion
+        soundtrackId={soundtrack.id}
+        soundtrackName={soundtrack.name}
+        ownerId={soundtrack.ownerId}
+        ownerName={soundtrack.ownerName}
+        userId={currentUserId}
+        signedIn={signedIn}
+        profiles={profiles}
+        offlineMode={offlineMode}
+        commentsEnabled={soundtrack.commentsEnabled !== false}
+        onSignIn={onSignIn}
+        onOpenProfile={onOpenProfile}
+        onReport={(id) => onReport("comment", id)}
+      />
 
       <footer className="page-footer">
         Soundtracker

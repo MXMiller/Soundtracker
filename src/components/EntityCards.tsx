@@ -171,6 +171,9 @@ export function SoundtrackCard({
           )}
         </div>
         <p className="card-description">{descriptionPreview}</p>
+        <div className="soundtrack-tags">
+          {[...(item.genreTags || []).map((tag) => `Genre: ${tag}`), ...(item.mediumTags || []).map((tag) => `Medium: ${tag}`), ...(item.moodTags || []).map((tag) => `Mood: ${tag}`), ...(item.tags || []).map((tag) => `#${tag}`)].slice(0, 5).map((tag) => <span key={tag}>{tag}</span>)}
+        </div>
         <div className="card-bottom">
           <span>
             <AudioLines size={14} style={{ color: bannerColor }} />

@@ -7,6 +7,10 @@ import {
   Music2,
   Palette,
   Piano,
+  Users,
+  MessageCircle,
+  Bell,
+  Search,
 } from "lucide-react";
 
 export default function AboutPageCards() {
@@ -58,7 +62,7 @@ export default function AboutPageCards() {
           <article>
             <Piano size={19} />
             <h3>Keys and instruments</h3>
-            <p>Story items can have associated key signatures and instruments.</p>
+            <p>Story items and leitmotifs can have instruments; story items, leitmotifs, and tracks can have key signatures.</p>
           </article>
           <article>
             <Link2 size={19} />
@@ -84,6 +88,26 @@ export default function AboutPageCards() {
             <Music2 size={19} />
             <h3>Sheet music and MIDI</h3>
             <p>Leitmotifs can link to sheet music and display uploaded MIDI as a playable piano roll, with adjustable tempo and volume.</p>
+          </article>
+          <article>
+            <Users size={19} />
+            <h3>People and following</h3>
+            <p>Follow creators, browse a feed of their public soundtracks, and see follower and following lists on profiles.</p>
+          </article>
+          <article>
+            <MessageCircle size={19} />
+            <h3>Discussion and messages</h3>
+            <p>Comment and reply on soundtracks that allow discussion, mention users, and send private messages to other members.</p>
+          </article>
+          <article>
+            <Bell size={19} />
+            <h3>Notifications and safety</h3>
+            <p>Get notifications for follows, comments, mentions, shares, and messages. Block users and report concerning profiles or comments.</p>
+          </article>
+          <article>
+            <Search size={19} />
+            <h3>Discover soundtracks</h3>
+            <p>Search by soundtrack details and tags, filter by genre, medium, mood, progress, and visibility, and sort by recent updates or favorites.</p>
           </article>
           <article>
             <FileText size={19} />

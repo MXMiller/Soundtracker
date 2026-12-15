@@ -18,9 +18,11 @@ import StoryItemPage from "./StoryItemPage";
 import LeitmotifPage from "./LeitmotifPage";
 import TrackPage from "./TrackPage";
 import type { CollectionPageProps } from "./CollectionPage";
+import type { UserProfile } from "../types/supabase";
 
 export interface AppPageRouterProps {
   page: ViewPage;
+  popularCounts: Record<string, number>;
   offlineMode: boolean;
   active: Soundtrack | null;
   detail: SoundtrackEntity | null;
@@ -61,6 +63,10 @@ export interface AppPageRouterProps {
   onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   currentUserId: string;
+  signedIn: boolean;
+  profiles: UserProfile[];
+  onSignIn: () => void;
+  onReport: (targetType: "user" | "soundtrack" | "comment", targetId: string) => void;
   onOpenProfile: (userId: string) => void;
   onReorderTracks: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
   onReorderChronologicalTracks: (orderedTrackIds: string[]) => void;
@@ -75,6 +81,7 @@ export interface AppPageRouterProps {
 export default function AppPageRouter(props: AppPageRouterProps) {
   const collectionProps: Omit<CollectionPageProps, "page"> = {
     soundtracks: props.soundtracks,
+    popularCounts: props.popularCounts,
     visibleSoundtracks: props.visibleSoundtracks,
     favoriteIds: props.favoriteIds,
     query: props.query,
@@ -162,6 +169,11 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       onDeleteAlbum={props.onDeleteAlbum}
       onReorderAlbums={props.onReorderAlbums}
       onOpenProfile={props.onOpenProfile}
+      currentUserId={props.currentUserId}
+      signedIn={props.signedIn}
+      profiles={props.profiles}
+      onSignIn={props.onSignIn}
+      onReport={props.onReport}
       onReorderTracks={props.onReorderTracks}
       onReorderChronologicalTracks={props.onReorderChronologicalTracks}
       onReorderStoryItems={props.onReorderStoryItems}

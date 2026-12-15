@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, KeyRound, Pencil, Save } from "lucide-react";
+import { Ban, Check, Flag, KeyRound, MessageCircle, Pencil, Save, UserCheck, UserPlus } from "lucide-react";
 import { SoundtrackCard } from "../components/EntityCards";
 import type { Soundtrack } from "../types";
 import type { UserProfile } from "../types/supabase";
@@ -18,6 +18,14 @@ export default function ProfilePage({
   onSave,
   onRequestPasswordChange,
   onDeleteAccount,
+  followerProfiles,
+  followingProfiles,
+  isFollowing,
+  isBlocked,
+  onToggleFollow,
+  onToggleBlock,
+  onReport,
+  onMessage,
 }: {
   profile: UserProfile;
   email: string;
@@ -31,6 +39,14 @@ export default function ProfilePage({
   onSave: (values: { username: string; description: string; avatarColor: string }) => Promise<void>;
   onRequestPasswordChange: () => Promise<string | null>;
   onDeleteAccount: (email: string, password: string) => Promise<string | null>;
+  followerProfiles: UserProfile[];
+  followingProfiles: UserProfile[];
+  isFollowing: boolean;
+  isBlocked: boolean;
+  onToggleFollow: () => void;
+  onToggleBlock: () => void;
+  onReport: () => void;
+  onMessage: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [username, setUsername] = useState(profile.username);
@@ -199,10 +215,24 @@ export default function ProfilePage({
             {isOwnProfile && <div className="welcome-actions">
               <button className="button button-outline profile-edit-button" onClick={() => setEditing(true)}><Pencil className="action-edit-icon" size={15} /> Edit profile</button>
             </div>}
+            {!isOwnProfile && <div className="welcome-actions profile-social-actions">
+              <button className="button button-primary" onClick={onToggleFollow}>{isFollowing ? <><UserCheck size={15}/> Following</> : <><UserPlus size={15}/> Follow</>}</button>
+              <button className="button button-outline" onClick={onMessage}><MessageCircle size={15}/> Message</button>
+              <button className="button button-outline" onClick={onToggleBlock}><Ban size={15}/>{isBlocked ? "Unblock" : "Block"}</button>
+              <button className="icon-button" aria-label="Report profile" title="Report profile" onClick={onReport}><Flag size={17}/></button>
+            </div>}
           </div>
           <section className="profile-about-section">
             <h2>About</h2>
             <p>{profile.description || "No profile description yet."}</p>
+          </section>
+          <section className="profile-social-counts">
+            <div><strong>{followerProfiles.length}</strong><span>Followers</span></div>
+            <div><strong>{followingProfiles.length}</strong><span>Following</span></div>
+          </section>
+          <section className="profile-follow-lists">
+            <div><h2>Followers</h2>{followerProfiles.length ? followerProfiles.map((person) => <button key={person.id} onClick={() => onOpenProfile(person.id)}>{person.username}</button>) : <p>No followers yet.</p>}</div>
+            <div><h2>Following</h2>{followingProfiles.length ? followingProfiles.map((person) => <button key={person.id} onClick={() => onOpenProfile(person.id)}>{person.username}</button>) : <p>Not following anyone yet.</p>}</div>
           </section>
           <div className="section-toolbar profile-soundtracks-toolbar">
             <div className="list-title">

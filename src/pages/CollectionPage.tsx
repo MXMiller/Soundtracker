@@ -6,6 +6,7 @@ import {
   Plus,
   Search,
   Share2,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { Soundtrack, ViewPage } from "../types";
 import { PageSearch, SoundtrackCard } from "../components/EntityCards";
@@ -25,6 +26,7 @@ export interface CollectionPageProps {
   onImport: () => void;
   onOpenProfile: (userId: string) => void;
   onReorderSoundtracks: (orderedSoundtrackIds: string[]) => void;
+  popularCounts?: Record<string, number>;
 }
 
 const pageCopy: Record<ViewPage, { title: string; description: string }> = {
@@ -68,9 +70,17 @@ export function CollectionPage({
   onImport,
   onOpenProfile,
   onReorderSoundtracks,
+  popularCounts = {},
 }: CollectionPageProps) {
   const [draggedSoundtrackId, setDraggedSoundtrackId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ id: string; position: "before" | "after" } | null>(null);
+  const [tagFilter, setTagFilter] = useState("");
+  const [genreFilter, setGenreFilter] = useState("");
+  const [mediumFilter, setMediumFilter] = useState("");
+  const [moodFilter, setMoodFilter] = useState("");
+  const [visibilityFilter, setVisibilityFilter] = useState<"all" | "open" | "public">("all");
+  const [projectStatusFilter, setProjectStatusFilter] = useState<"all" | "in-progress" | "complete">("all");
+  const [exploreSort, setExploreSort] = useState<"recent" | "popular">("recent");
   const copy = pageCopy[page];
   const sharedCount = useMemo(
     () =>
@@ -79,6 +89,19 @@ export function CollectionPage({
       ).length,
     [currentUserId, isMine, soundtracks],
   );
+  const displaySoundtracks = useMemo(() => {
+    if (page !== "explore") return visibleSoundtracks;
+    return visibleSoundtracks.filter((item) =>
+      (visibilityFilter === "all" || item.visibility === visibilityFilter) &&
+      (projectStatusFilter === "all" || (item.projectStatus || "in-progress") === projectStatusFilter) &&
+      (!tagFilter.trim() || (item.tags || []).some((tag) => tag.toLowerCase().includes(tagFilter.trim().toLowerCase().replace(/^#/, "")))) &&
+      (!genreFilter.trim() || (item.genreTags || []).some((tag) => tag.toLowerCase().includes(genreFilter.trim().toLowerCase()))) &&
+      (!mediumFilter.trim() || (item.mediumTags || []).some((tag) => tag.toLowerCase().includes(mediumFilter.trim().toLowerCase()))) &&
+      (!moodFilter.trim() || (item.moodTags || []).some((tag) => tag.toLowerCase().includes(moodFilter.trim().toLowerCase())))
+    ).sort((first, second) => exploreSort === "popular"
+      ? (popularCounts[second.id] || 0) - (popularCounts[first.id] || 0) || second.updatedAt.localeCompare(first.updatedAt)
+      : second.updatedAt.localeCompare(first.updatedAt));
+  }, [exploreSort, genreFilter, mediumFilter, moodFilter, page, popularCounts, projectStatusFilter, tagFilter, visibilityFilter, visibleSoundtracks]);
 
   function dropSoundtrack(event: React.DragEvent<HTMLElement>, targetId: string, position: "before" | "after") {
     event.preventDefault();
@@ -153,9 +176,19 @@ export function CollectionPage({
         </div>
       </div>
 
-      {visibleSoundtracks.length > 0 ? (
+      {page === "explore" && <div className="explore-filters">
+        <label><SlidersHorizontal size={15}/><span>Tags</span><input value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} placeholder="Filter by tag" /></label>
+        <label><span>Genre</span><input value={genreFilter} onChange={(event) => setGenreFilter(event.target.value)} placeholder="e.g. fantasy" /></label>
+        <label><span>Medium</span><input value={mediumFilter} onChange={(event) => setMediumFilter(event.target.value)} placeholder="e.g. film" /></label>
+        <label><span>Mood</span><input value={moodFilter} onChange={(event) => setMoodFilter(event.target.value)} placeholder="e.g. hopeful" /></label>
+        <label><span>Status</span><select value={visibilityFilter} onChange={(event) => setVisibilityFilter(event.target.value as typeof visibilityFilter)}><option value="all">Open and public</option><option value="open">Open</option><option value="public">Public</option></select></label>
+        <label><span>Progress</span><select value={projectStatusFilter} onChange={(event) => setProjectStatusFilter(event.target.value as typeof projectStatusFilter)}><option value="all">Any</option><option value="in-progress">In progress</option><option value="complete">Complete</option></select></label>
+        <label><span>Sort</span><select value={exploreSort} onChange={(event) => setExploreSort(event.target.value as typeof exploreSort)}><option value="recent">Recently updated</option><option value="popular">Most favorited</option></select></label>
+      </div>}
+
+      {displaySoundtracks.length > 0 ? (
         <div className="library-grid">
-          {visibleSoundtracks.map((item) => (
+          {displaySoundtracks.map((item) => (
             <SoundtrackCard
               key={item.id}
               item={item}

@@ -13,8 +13,18 @@ Web app URL: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller
 - Change or reset your password through an email link.
 - Delete your account from your profile settings after entering its email address and password again.
 - Share soundtracks with specific users using view or edit access.
+- Follow creators, browse their public and open soundtracks in a Following feed, and see follower/following lists on profiles.
+- Send private messages to other signed-in users. Blocks prevent new messages and hide blocked creators from discovery.
+- Receive notifications for follows, soundtrack shares, comments, replies, mentions, and messages.
 
-On the web app, visitors without an account can browse open and public soundtracks in **Explore** and use the **About** and **Download** pages. A sign-in is required there to create or manage soundtracks, use **My Library**, **Favorites**, and **Shared with me**, or view a personal profile. The offline app can be used without an account.
+### Community and discovery
+
+- Discuss soundtracks you can access with comments and replies. Creators can turn comments off for each soundtrack; users can delete their own comments and report comments, soundtracks, profiles, or messages.
+- Mention a user with `@username` in a comment to notify them. Limits are 12 comments per user per minute, 20 direct messages per minute, 100 follows per hour, and 10 reports per hour.
+- Add up to 12 general tags and structured genre, medium, mood, and project-status values. Explore searches soundtrack details and all tags, offers filters for each category and visibility, and sorts by recent updates or favorites.
+- The soundtrack header shows its owner and people with view or edit access, and recent soundtrack updates are attributed to their editor. Sharing remains controlled by the soundtrack owner.
+
+On the web app, visitors without an account can browse open and public soundtracks in **Explore** and use the **About** and **Download** pages. A sign-in is required to create or manage soundtracks, use **My Library**, **Favorites**, and **Shared with me**, view profiles, or use **Following**, **Notifications**, and **Messages**. The offline app can be used without an account.
 
 ### Soundtracks
 
@@ -38,7 +48,7 @@ Soundtrack, story item, leitmotif, and track names can have custom colors. Users
 ### Import, export, and offline use
 
 - Export a soundtrack as a readable Markdown (`.md`) file. The file also contains Soundtracker data so importing it creates a new private soundtrack with its internal associations and page links preserved.
-- Download a self-contained offline HTML copy of the app. When a signed-in user downloads it, their owned soundtracks are included and loaded into the local app. The offline app does not require an account, stores its library on that device, and cannot explore or share server soundtracks. External listening links still need an internet connection.
+- Download a self-contained offline HTML copy of the app. When a signed-in user downloads it, their owned soundtracks are included and loaded into the local app. The offline app does not require an account, stores its library on that device, and does not connect to profiles, follows, comments, messages, notifications, or shared server soundtracks. External listening links still need an internet connection.
 
 ## Run locally
 
@@ -73,7 +83,16 @@ Do not put Supabase service-role keys, secret keys, or management tokens in `VIT
 
 ## Supabase and database design
 
-The deployed website uses Supabase Auth and PostgreSQL. The browser stores each complete soundtrack as JSONB in `soundtracker_soundtrack_documents`; supporting tables store sharing permissions (`soundtracker_document_access`), favorites (`soundtracker_favorites`), and each user's library order (`soundtracker_user_library_order`). Profile data is stored separately, and the `public_profiles` view exposes profile details without exposing email addresses. Row Level Security controls access to the soundtrack and profile data.
+The deployed website uses Supabase Auth and PostgreSQL. The browser stores each complete soundtrack as JSONB in `soundtracker_soundtrack_documents`; supporting tables store sharing permissions (`soundtracker_document_access`), favorites (`soundtracker_favorites`), and each user's library order (`soundtracker_user_library_order`). Social features add separate tables for follows, blocks, comments, notifications, activity, direct messages, and content reports. The `soundtracker_popular_soundtracks` view exposes aggregate favorite counts for discovery without exposing who favorited a soundtrack. Profile data is stored separately, and the `public_profiles` view exposes profile details without exposing email addresses. Row Level Security controls access to these tables.
+
+To add the social features to an existing Supabase project, run [`supabase/migrations/20261214180000_add_social_features.sql`](supabase/migrations/20261214180000_add_social_features.sql) in the Supabase SQL Editor. The migration adds the social tables, policies, notification triggers, activity tracking, and comment/message rate limits. To enable the in-app Moderation page for an administrator, add their Supabase Auth user ID to `soundtracker_moderators` from the SQL Editor:
+
+```sql
+insert into public.soundtracker_moderators (user_id)
+values ('YOUR_AUTH_USER_ID');
+```
+
+Moderators can review reports, remove reported comments or messages, and change report status. This is a review queue, not an automated account suspension system.
 
 The repository's [`soundtracker-schema.sql`](soundtracker-schema.sql) is a normalized relational reference model. It is **not** the schema used by the current website, which stores the soundtrack contents in JSONB. The ERD below illustrates that normalized reference model, not the deployed document tables.
 
@@ -102,15 +121,10 @@ Authentication email confirmation and password recovery depend on Supabase Auth 
 ## Possible future improvements
 
 - A way to specify when a leitmotif appears in the movie/episode/game. 
-- Comment section for open soundtracks. 
-- Users following other users.
-- User messaging?
-- Report function for innappropriate/offensive comments/images. 
 - A way to approve or reject changes to open soundtracks, maybe semi-open soundtracks?
 - Custom linked images for story items, leitmotifs, and other things not tied to a linked album/playlist. 
 - Custom instruments/soundfonts for midi playback. 
 - Custom domain with page specific urls. 
 - Save a history of previous version for soundtracks.
 - More database storage. 
-- Profile pictures. 
 - Make a human-made version. 

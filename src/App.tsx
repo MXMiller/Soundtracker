@@ -2,9 +2,11 @@ import { isValidElement, useEffect, useMemo, useRef, useState, type CSSPropertie
 import {
   ArrowRight,
   AudioLines,
+  Bell,
   Check,
   ChevronRight,
   Download,
+  Flag,
   Globe2,
   Heart,
   Info,
@@ -17,6 +19,8 @@ import {
   PanelLeftOpen,
   Plus,
   Share2,
+  Users,
+  MessageCircle,
   Sun,
   Trash2,
   Upload,
@@ -62,6 +66,7 @@ import AuthPage, { type AuthCredentials } from "./components/AuthPage";
 import ComposerPicker from "./components/ComposerPicker";
 import ProfilePage from "./pages/ProfilePage";
 import AboutPageCards from "./pages/AboutPageCards";
+import SocialPage, { type SocialPageKind } from "./pages/SocialPage";
 import DownloadPage from "./pages/DownloadPage";
 import PasswordChangePage from "./pages/PasswordChangePage";
 import SignupConfirmationPage from "./pages/SignupConfirmationPage";
@@ -173,6 +178,10 @@ function soundtrackSearchScore(soundtrack: Soundtrack, query: string) {
     ...soundtrack.composers.map((value) => ({ value, weight: 9 })),
     { value: soundtrack.ownerName, weight: 4 },
     { value: soundtrack.description, weight: 2 },
+    ...(soundtrack.tags || []).map((value) => ({ value, weight: 5 })),
+    ...(soundtrack.genreTags || []).map((value) => ({ value, weight: 5 })),
+    ...(soundtrack.mediumTags || []).map((value) => ({ value, weight: 5 })),
+    ...(soundtrack.moodTags || []).map((value) => ({ value, weight: 5 })),
     ...soundtrack.storyItems.flatMap((item) => [
       { value: item.name, weight: 7 },
       { value: item.type, weight: 4 },
@@ -246,6 +255,14 @@ function App() {
   const [detailReturnSection, setDetailReturnSection] = useState<Section | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [socialPage, setSocialPage] = useState<SocialPageKind | null>(null);
+  const [socialMessageTargetId, setSocialMessageTargetId] = useState("");
+  const [followRows, setFollowRows] = useState<{ follower_id: string; followed_id: string }[]>([]);
+  const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [isModerator, setIsModerator] = useState(false);
+  const [reportTarget, setReportTarget] = useState<{ type: "user" | "soundtrack" | "comment" | "message"; id: string } | null>(null);
+  const [reportReason, setReportReason] = useState("");
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [signupConfirmation, setSignupConfirmation] = useState<{
     email: string;
@@ -376,6 +393,33 @@ function App() {
     }
   });
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [popularCounts, setPopularCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!authReady || offlineMode) return;
+    let cancelled = false;
+    void supabase.from("soundtracker_popular_soundtracks").select("soundtrack_id, favorite_count").then(({ data }) => {
+      if (cancelled) return;
+      setPopularCounts(Object.fromEntries((data || []).map((row) => [row.soundtrack_id, row.favorite_count])));
+    });
+    return () => { cancelled = true; };
+  }, [authReady, offlineMode]);
+  useEffect(() => {
+    if (offlineMode || !session?.user.id) { setFollowRows([]); setBlockedUserIds([]); setIsModerator(false); return; }
+    let cancelled = false;
+    Promise.all([
+      supabase.from("soundtracker_user_follows").select("follower_id, followed_id"),
+      supabase.from("soundtracker_user_blocks").select("blocked_id").eq("blocker_id", session.user.id),
+      supabase.from("soundtracker_notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+      supabase.from("soundtracker_moderators").select("user_id").eq("user_id", session.user.id).maybeSingle(),
+    ]).then(([follows, blocks, notifications, moderator]) => {
+      if (cancelled) return;
+      if (!follows.error) setFollowRows((follows.data || []) as { follower_id: string; followed_id: string }[]);
+      if (!blocks.error) setBlockedUserIds((blocks.data || []).map((row) => row.blocked_id));
+      if (!notifications.error) setUnreadNotificationCount(notifications.count || 0);
+      setIsModerator(Boolean(moderator.data));
+    });
+    return () => { cancelled = true; };
+  }, [offlineMode, session?.user.id]);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const root = document.documentElement;
@@ -436,6 +480,7 @@ function App() {
     setDetailHistory([]);
     setAboutOpen(false);
     setDownloadOpen(false);
+    setSocialPage(null);
     setMobileNav(false);
   }, [authReady, offlineMode, session?.user.id]);
 
@@ -709,6 +754,8 @@ function App() {
     breadcrumbItems.push({ label: "About", kind: "current", target: "current" });
   } else if (downloadOpen) {
     breadcrumbItems.push({ label: "Download", kind: "current", target: "current" });
+  } else if (socialPage) {
+    breadcrumbItems.push({ label: socialPage === "following" ? "Following" : socialPage === "notifications" ? "Notifications" : socialPage === "messages" ? "Messages" : "Moderation", kind: "current", target: "current" });
   } else if (profileViewId && viewedProfile) {
     breadcrumbItems.push({
       label: `${viewedProfile.username}'s profile`,
@@ -732,12 +779,13 @@ function App() {
   const visibleSoundtracks = useMemo(
     () => {
       const accessible = soundtracks.filter((item) => {
+          if (blockedUserIds.includes(item.ownerId)) return false;
           if (page === "library")
             return mine(item) || Boolean(item.collaborators[currentUser.id]);
           if (page === "favorites") return favoriteIds.includes(item.id);
           if (page === "shared")
             return Boolean(item.collaborators[currentUser.id]) && !mine(item);
-          return mine(item) || item.visibility !== "private";
+          return item.visibility === "open" || item.visibility === "public";
         });
       const matches = accessible
         .map((item) => ({ item, score: soundtrackSearchScore(item, query) }))
@@ -754,7 +802,7 @@ function App() {
           - (second.userLibraryOrder ?? second.libraryOrder ?? Number.MAX_SAFE_INTEGER);
       });
     },
-    [soundtracks, page, query, favoriteIds, currentUser.id],
+    [soundtracks, page, query, favoriteIds, currentUser.id, blockedUserIds],
   );
 
   function patchActive(updater: (item: Soundtrack) => Soundtrack) {
@@ -1202,6 +1250,12 @@ function App() {
         userLibraryOrder: soundtracks.reduce((highest, row) => Math.max(highest, row.userLibraryOrder || 0), 0) + 1,
         composers: values.composers || [],
         description: values.description || "",
+        tags: values.tags || [],
+        genreTags: values.genreTags || [],
+        mediumTags: values.mediumTags || [],
+        moodTags: values.moodTags || [],
+        projectStatus: values.projectStatus || "in-progress",
+        commentsEnabled: values.commentsEnabled !== false,
         listeningUrl: values.listeningUrl || "",
         playlistLinks: values.playlistLinks || [],
         visibility: offlineMode ? "private" : values.visibility || "private",
@@ -1825,6 +1879,7 @@ function App() {
     if (requireSignIn("Sign in or create an account to view your profile.")) return;
     setAboutOpen(false);
     setDownloadOpen(false);
+    setSocialPage(null);
     setDetailReturnSection(null);
     setProfileReturnId(null);
     setProfileViewId(userId);
@@ -1840,6 +1895,7 @@ function App() {
     setAuthPrompt("");
     setAboutOpen(false);
     setDownloadOpen(false);
+    setSocialPage(null);
     setDetailReturnSection(null);
     setProfileViewId(null);
     setProfileReturnId(null);
@@ -1853,6 +1909,7 @@ function App() {
   function openAboutPage() {
     setAuthPrompt("");
     setDownloadOpen(false);
+    setSocialPage(null);
     setDetailReturnSection(null);
     setAboutOpen(true);
     setProfileViewId(null);
@@ -1867,6 +1924,7 @@ function App() {
     setAuthPrompt("");
     setDownloadOpen(true);
     setAboutOpen(false);
+    setSocialPage(null);
     setDetailReturnSection(null);
     setProfileViewId(null);
     setProfileReturnId(null);
@@ -1874,6 +1932,60 @@ function App() {
     setDetail(null);
     setDetailHistory([]);
     setMobileNav(false);
+  }
+
+  function openSocialPage(kind: SocialPageKind, contactId = "") {
+    if (requireSignIn("Sign in or create an account to use community features.")) return;
+    setAuthPrompt("");
+    setSocialPage(kind);
+    setSocialMessageTargetId(kind === "messages" ? contactId : "");
+    if (kind === "notifications") setUnreadNotificationCount(0);
+    setAboutOpen(false);
+    setDownloadOpen(false);
+    setProfileViewId(null);
+    setProfileReturnId(null);
+    setActiveId(null);
+    setDetail(null);
+    setDetailHistory([]);
+    setMobileNav(false);
+  }
+
+  async function toggleFollow(targetId: string) {
+    if (!session || targetId === session.user.id) return;
+    const alreadyFollowing = followRows.some((row) => row.follower_id === session.user.id && row.followed_id === targetId);
+    if (alreadyFollowing) {
+      const { error } = await supabase.from("soundtracker_user_follows").delete().eq("follower_id", session.user.id).eq("followed_id", targetId);
+      if (error) setToast(error.message);
+      else setFollowRows((all) => all.filter((row) => !(row.follower_id === session.user.id && row.followed_id === targetId)));
+    } else {
+      const { error } = await supabase.from("soundtracker_user_follows").insert({ follower_id: session.user.id, followed_id: targetId });
+      if (error) setToast(error.message);
+      else setFollowRows((all) => [...all, { follower_id: session.user.id, followed_id: targetId }]);
+    }
+  }
+
+  async function toggleBlock(targetId: string) {
+    if (!session || targetId === session.user.id) return;
+    const isBlocked = blockedUserIds.includes(targetId);
+    const result = isBlocked
+      ? await supabase.from("soundtracker_user_blocks").delete().eq("blocker_id", session.user.id).eq("blocked_id", targetId)
+      : await supabase.from("soundtracker_user_blocks").insert({ blocker_id: session.user.id, blocked_id: targetId });
+    if (result.error) setToast(result.error.message);
+    else setBlockedUserIds((all) => isBlocked ? all.filter((id) => id !== targetId) : [...all, targetId]);
+  }
+
+  async function reportContent(targetType: "user" | "soundtrack" | "comment" | "message", targetId: string) {
+    if (!session) { openSignInPage(); return; }
+    setReportTarget({ type: targetType, id: targetId });
+    setReportReason("");
+  }
+
+  async function submitContentReport(event: React.FormEvent) {
+    event.preventDefault();
+    if (!session || !reportTarget || reportReason.trim().length < 2) return;
+    const { error } = await supabase.from("soundtracker_content_reports").insert({ reporter_id: session.user.id, target_type: reportTarget.type, target_id: reportTarget.id, reason: reportReason.trim().slice(0, 80) });
+    setReportTarget(null);
+    setToast(error ? `Could not submit report: ${error.message}` : "Report sent to the Soundtracker moderation team.");
   }
 
   const pendingEntity = pendingDeletion?.type === "entity" && active
@@ -1939,7 +2051,7 @@ function App() {
         <div className="nav-label">WORKSPACE</div>
         <nav className="side-nav">
           <button
-            className={page === "library" && !active && !profileViewId && !aboutOpen && !downloadOpen ? "selected" : ""}
+            className={page === "library" && !active && !profileViewId && !aboutOpen && !downloadOpen && !socialPage ? "selected" : ""}
             onClick={() => openWorkspacePage("library")}
           >
             <Layers3 size={17} /> My library{" "}
@@ -1948,23 +2060,30 @@ function App() {
             </span>
           </button>
           {!offlineMode && <button
-            className={page === "explore" && !profileViewId && !aboutOpen && !downloadOpen ? "selected" : ""}
+            className={page === "explore" && !profileViewId && !aboutOpen && !downloadOpen && !socialPage ? "selected" : ""}
             onClick={() => openWorkspacePage("explore")}
           >
             <Globe2 size={17} /> Explore
           </button>}
           <button
-            className={page === "favorites" && !profileViewId && !aboutOpen && !downloadOpen ? "selected" : ""}
+            className={page === "favorites" && !profileViewId && !aboutOpen && !downloadOpen && !socialPage ? "selected" : ""}
             onClick={() => openWorkspacePage("favorites")}
           >
             <Heart size={17} /> Favorites
           </button>
           {!offlineMode && <button
-            className={page === "shared" && !profileViewId && !aboutOpen && !downloadOpen ? "selected" : ""}
+            className={page === "shared" && !profileViewId && !aboutOpen && !downloadOpen && !socialPage ? "selected" : ""}
             onClick={() => openWorkspacePage("shared")}
           >
             <Share2 size={17} /> Shared with me
           </button>}
+          {!offlineMode && session && <>
+            <div className="nav-label social-nav-label">COMMUNITY</div>
+            <button className={socialPage === "following" ? "selected" : ""} onClick={() => openSocialPage("following")}><Users size={17}/> Following</button>
+            <button className={socialPage === "notifications" ? "selected" : ""} onClick={() => openSocialPage("notifications")}><Bell size={17}/> Notifications{unreadNotificationCount > 0 && <span className="nav-count">{unreadNotificationCount}</span>}</button>
+            <button className={socialPage === "messages" ? "selected" : ""} onClick={() => openSocialPage("messages")}><MessageCircle size={17}/> Messages</button>
+            {isModerator && <button className={socialPage === "moderation" ? "selected" : ""} onClick={() => openSocialPage("moderation")}><Flag size={17}/> Moderation</button>}
+          </>}
           {!offlineMode && <button className={downloadOpen ? "selected" : ""} onClick={openDownloadPage}>
             <Download size={17} /> Download
           </button>}
@@ -2107,11 +2226,37 @@ function App() {
             onRequestPasswordChange={requestPasswordChange}
             onDeleteAccount={deleteAccount}
             offlineMode={offlineMode}
+            followerProfiles={profiles.filter((profile) => followRows.some((row) => row.followed_id === profileViewId && row.follower_id === profile.id) && !blockedUserIds.includes(profile.id))}
+            followingProfiles={profiles.filter((profile) => followRows.some((row) => row.follower_id === profileViewId && row.followed_id === profile.id) && !blockedUserIds.includes(profile.id))}
+            isFollowing={followRows.some((row) => row.follower_id === currentUser.id && row.followed_id === profileViewId)}
+            isBlocked={blockedUserIds.includes(profileViewId)}
+            onToggleFollow={() => void toggleFollow(profileViewId)}
+            onToggleBlock={() => void toggleBlock(profileViewId)}
+            onReport={() => void reportContent("user", profileViewId)}
+            onMessage={() => openSocialPage("messages", profileViewId)}
           />
-        ) : <div className="content profile-loading">Loading profile…</div> : <AppPageRouter
+        ) : <div className="content profile-loading">Loading profile…</div> : socialPage ? <SocialPage
+          kind={socialPage}
+          isModerator={isModerator}
+          initialContactId={socialMessageTargetId}
+          userId={currentUser.id}
+          profiles={profiles.filter((profile) => !blockedUserIds.includes(profile.id) && !followRows.some((row) => row.follower_id === profile.id && row.followed_id === currentUser.id && blockedUserIds.includes(profile.id)))}
+          followedIds={followRows.filter((row) => row.follower_id === currentUser.id).map((row) => row.followed_id)}
+          soundtracks={soundtracks.filter((item) => !blockedUserIds.includes(item.ownerId))}
+          favoriteIds={favoriteIds}
+          onFavorite={toggleFavorite}
+          onReport={reportContent}
+          onOpenSoundtrack={(item) => { setSocialPage(null); setActiveId(item.id); setSection("tracks"); setDetail(null); setDetailHistory([]); }}
+          onOpenProfile={(userId) => { setSocialPage(null); openProfile(userId); }}
+        /> : <AppPageRouter
           page={page}
+          popularCounts={popularCounts}
           offlineMode={offlineMode}
           currentUserId={currentUser.id}
+          signedIn={Boolean(session)}
+          profiles={profiles}
+          onSignIn={openSignInPage}
+          onReport={reportContent}
           onOpenProfile={openProfile}
           onReorderTracks={reorderTracks}
           onReorderChronologicalTracks={reorderChronologicalTracks}
@@ -2279,6 +2424,16 @@ function App() {
           </section>
         </div>
       )}
+      {reportTarget && <div className="modal-backdrop" onClick={() => setReportTarget(null)}>
+        <section className="modal" role="dialog" aria-modal="true" aria-labelledby="report-title" onClick={(event) => event.stopPropagation()}>
+          <div className="modal-head"><div><div className="eyebrow muted-eyebrow">COMMUNITY SAFETY</div><h2 id="report-title">Report {reportTarget.type}</h2></div><button className="icon-button" type="button" onClick={() => setReportTarget(null)} aria-label="Close"><X size={18}/></button></div>
+          <form className="modal-form" onSubmit={submitContentReport}>
+            <p className="modal-intro">Tell the moderation team what concerns you. Reports are private.</p>
+            <Field label="Reason *"><input required minLength={2} maxLength={80} value={reportReason} onChange={(event) => setReportReason(event.target.value)} placeholder="Spam, harassment, or other concern" /></Field>
+            <div className="modal-footer"><button className="button button-ghost" type="button" onClick={() => setReportTarget(null)}>Cancel</button><button className="button button-primary" type="submit"><Flag size={15}/> Submit report</button></div>
+          </form>
+        </section>
+      </div>}
       {appearanceEditor && appearanceTrack && appearanceMotif && (
         <TrackMotifAppearanceEditor
           trackName={appearanceTrack.name}
@@ -2467,6 +2622,12 @@ function ModalView({
   const [description, setDescription] = useState(
     soundtrackEditing?.description || "",
   );
+  const [tagsText, setTagsText] = useState((soundtrackEditing?.tags || []).join(", "));
+  const [genresText, setGenresText] = useState((soundtrackEditing?.genreTags || []).join(", "));
+  const [mediumsText, setMediumsText] = useState((soundtrackEditing?.mediumTags || []).join(", "));
+  const [moodsText, setMoodsText] = useState((soundtrackEditing?.moodTags || []).join(", "));
+  const [projectStatus, setProjectStatus] = useState<"in-progress" | "complete">(soundtrackEditing?.projectStatus || "in-progress");
+  const [commentsEnabled, setCommentsEnabled] = useState(soundtrackEditing?.commentsEnabled !== false);
   const [playlistLinks, setPlaylistLinks] = useState<string[]>(() => {
     const savedLinks = soundtrackEditing?.playlistLinks?.filter(Boolean) || [];
     return savedLinks.length
@@ -2803,6 +2964,12 @@ function ModalView({
         .map((x) => x.trim())
         .filter(Boolean),
       description,
+      tags: [...new Set(tagsText.split(",").map((tag) => tag.trim().replace(/^#/, "")).filter(Boolean))].slice(0, 12),
+      genreTags: [...new Set(genresText.split(",").map((tag) => tag.trim()).filter(Boolean))].slice(0, 8),
+      mediumTags: [...new Set(mediumsText.split(",").map((tag) => tag.trim()).filter(Boolean))].slice(0, 8),
+      moodTags: [...new Set(moodsText.split(",").map((tag) => tag.trim()).filter(Boolean))].slice(0, 8),
+      projectStatus,
+      commentsEnabled,
       listeningUrl: savedLinks[0] || "",
       playlistLinks: savedLinks,
       tracks,
@@ -3126,6 +3293,16 @@ function ModalView({
                   rows={4}
                 />
               </Field>
+              <Field label="Tags" hint="Separate topics with commas, up to 12 tags">
+                <input value={tagsText} onChange={(event) => setTagsText(event.target.value)} placeholder="film, fantasy, orchestral" />
+              </Field>
+              <div className="social-discovery-fields">
+                <Field label="Genre" hint="Separate with commas"><input value={genresText} onChange={(event) => setGenresText(event.target.value)} placeholder="fantasy, drama" /></Field>
+                <Field label="Medium" hint="Separate with commas"><input value={mediumsText} onChange={(event) => setMediumsText(event.target.value)} placeholder="film, game, television" /></Field>
+                <Field label="Mood" hint="Separate with commas"><input value={moodsText} onChange={(event) => setMoodsText(event.target.value)} placeholder="hopeful, eerie" /></Field>
+              </div>
+              <Field label="Project status"><select value={projectStatus} onChange={(event) => setProjectStatus(event.target.value as typeof projectStatus)}><option value="in-progress">In progress</option><option value="complete">Complete</option></select></Field>
+              <label className="social-setting-toggle"><input type="checkbox" checked={commentsEnabled} onChange={(event) => setCommentsEnabled(event.target.checked)} /><span>Allow comments on this soundtrack</span></label>
               <Field label="Playlist / album links">
                 <div className="playlist-link-list">
                   {playlistLinks.map((link, index) => (

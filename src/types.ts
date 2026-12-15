@@ -87,6 +87,12 @@ export interface Soundtrack {
   userLibraryOrder?: number
   composers: string[]
   description: string
+  tags?: string[]
+  genreTags?: string[]
+  mediumTags?: string[]
+  moodTags?: string[]
+  projectStatus?: "in-progress" | "complete"
+  commentsEnabled?: boolean
   listeningUrl: string
   playlistLinks?: string[]
   albums?: SoundtrackAlbum[]
