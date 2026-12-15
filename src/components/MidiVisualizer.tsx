@@ -192,7 +192,7 @@ export function MidiBannerPreview({
   beatsPerBar = 4,
 }: {
   url: string;
-  noteColor: string;
+  noteColor?: string;
   barCount?: number;
   beatsPerBar?: number;
 }) {
@@ -237,27 +237,28 @@ export function MidiBannerPreview({
   const rowHeight = 124 / preview.pitchCount;
   return (
     <svg className="motif-midi-preview" viewBox="0 0 700 140" preserveAspectRatio="none" aria-hidden="true">
-      <rect width="700" height="140" fill="#fff" />
+      <rect className="midi-roll-background" width="700" height="140" fill="var(--midi-roll-background, #fff)" />
       {Array.from({ length: preview.pitchCount }, (_, index) => {
         const pitch = preview.maxPitch - index;
         const pitchClass = pitch % 12;
         const isBlackKey = [1, 3, 6, 8, 10].includes(pitchClass);
         return (
           <rect
+            className={`midi-roll-key${isBlackKey ? " is-black-key" : ""}`}
             key={`row-${pitch}`}
             x="0"
             y={8 + index * rowHeight}
             width="700"
             height={rowHeight}
-            fill={isBlackKey ? "#f2f1ed" : "#fff"}
+            fill={isBlackKey ? "var(--midi-roll-black-key, #f2f1ed)" : "var(--midi-roll-white-key, #fff)"}
           />
         );
       })}
       {preview.beatLines.map((x) => (
-        <line key={`beat-${x}`} x1={x} y1="8" x2={x} y2="132" stroke="#d8d6d0" opacity="0.5" />
+        <line key={`beat-${x}`} x1={x} y1="8" x2={x} y2="132" stroke="var(--midi-roll-beat-line, #d8d6d0)" opacity="0.5" />
       ))}
       {preview.barLines.map((x) => (
-        <line key={`bar-${x}`} x1={x} y1="8" x2={x} y2="132" stroke="#aaa69d" />
+        <line key={`bar-${x}`} x1={x} y1="8" x2={x} y2="132" stroke="var(--midi-roll-bar-line, #aaa69d)" />
       ))}
       {midi.notes.slice(0, 3000).map((note, index) => {
         const x = (note.startSeconds / preview.duration) * 700;
@@ -271,7 +272,7 @@ export function MidiBannerPreview({
             width={Math.max(1.5, width)}
             height={Math.max(1, rowHeight * 0.76)}
             rx="1"
-            fill={noteColor}
+            fill={noteColor || "var(--midi-note-color, #292929)"}
           />
         );
       })}
@@ -289,7 +290,7 @@ export default function MidiVisualizer({
 }: {
   url: string;
   fileName?: string;
-  noteColor: string;
+  noteColor?: string;
   barCount: number;
   beatsPerBar: number;
   defaultTempoBpm?: number;
@@ -491,8 +492,9 @@ export default function MidiVisualizer({
             onClick={() => void togglePlayback()}
             aria-label={isPlaying ? "Pause MIDI playback" : "Play MIDI playback"}
           >
-            {isPlaying ? <Pause size={16} /> : <Play size={16} />}
-            {isPlaying ? "Pause" : "Play"}
+            {isPlaying
+              ? <Pause size={16} fill="currentColor" />
+              : <Play size={16} fill="currentColor" />}
           </button>
           <label className="midi-tempo-control">
             <span>Tempo</span>
@@ -543,15 +545,27 @@ export default function MidiVisualizer({
             role="img"
             aria-label="MIDI notes"
           >
-            <rect width={chart.width} height={chart.height} fill="#fff" />
+            <rect
+              className="midi-roll-background"
+              width={chart.width}
+              height={chart.height}
+              fill="var(--midi-roll-background, #fff)"
+            />
             {chart.pitches.map((pitch, index) => {
               const y = index * chart.rowHeight;
               const pitchClass = pitch % 12;
               const isBlackKey = [1, 3, 6, 8, 10].includes(pitchClass);
               return (
                 <g key={pitch}>
-                  <rect x="0" y={y} width={chart.innerWidth} height={chart.rowHeight} fill={isBlackKey ? "#f2f1ed" : "#fff"} />
-                  <line x1="0" y1={y + chart.rowHeight} x2={chart.innerWidth} y2={y + chart.rowHeight} stroke="#dedbd4" strokeWidth="1" />
+                  <rect
+                    className={`midi-roll-key${isBlackKey ? " is-black-key" : ""}`}
+                    x="0"
+                    y={y}
+                    width={chart.innerWidth}
+                    height={chart.rowHeight}
+                    fill={isBlackKey ? "var(--midi-roll-black-key, #f2f1ed)" : "var(--midi-roll-white-key, #fff)"}
+                  />
+                  <line x1="0" y1={y + chart.rowHeight} x2={chart.innerWidth} y2={y + chart.rowHeight} stroke="var(--midi-roll-grid-line, #dedbd4)" strokeWidth="1" />
                 </g>
               );
             })}
@@ -560,7 +574,7 @@ export default function MidiVisualizer({
               y1="0"
               x2={chart.innerWidth}
               y2="0"
-              stroke="#dedbd4"
+              stroke="var(--midi-roll-grid-line, #dedbd4)"
               strokeWidth="1"
             />
             {chart.beatMarks.map((seconds) => {
@@ -572,7 +586,7 @@ export default function MidiVisualizer({
                   y1="0"
                   x2={x}
                   y2={chart.pitchCount * chart.rowHeight}
-                  stroke="#d8d6d0"
+                  stroke="var(--midi-roll-beat-line, #d8d6d0)"
                   opacity="0.35"
                 />
               );
@@ -581,7 +595,7 @@ export default function MidiVisualizer({
               const x = chart.innerWidth * (seconds / chart.duration);
               return (
                 <g key={seconds}>
-                  <line x1={x} y1="0" x2={x} y2={chart.pitchCount * chart.rowHeight} stroke="#aaa69d" />
+                  <line x1={x} y1="0" x2={x} y2={chart.pitchCount * chart.rowHeight} stroke="var(--midi-roll-bar-line, #aaa69d)" />
                 </g>
               );
             })}
@@ -598,7 +612,7 @@ export default function MidiVisualizer({
                   width={Math.max(2, rawWidth)}
                   height={chart.rowHeight - 4}
                   rx="2"
-                  fill={noteColor}
+                  fill={noteColor || "var(--midi-note-color, #292929)"}
                   opacity="0.9"
                 >
                   <title>{`${NOTE_NAMES[note.pitch % 12]}${Math.floor(note.pitch / 12) - 1} · ${formatTime(note.startSeconds)} to ${formatTime(note.endSeconds)}`}</title>

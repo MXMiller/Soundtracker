@@ -3,14 +3,13 @@ import {
   AudioLines,
   BookOpen,
   Heart,
-  Layers3,
-  MoreHorizontal,
   Music2,
+  Pencil,
   Search,
   Trash2,
   X,
 } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import type {
   Leitmotif,
   Soundtrack,
@@ -150,7 +149,7 @@ export function SoundtrackCard({
         </div>
         <button
           className="card-name"
-          style={{ color: item.nameColor || "#272d34" }}
+          style={{ color: item.nameColor }}
           onClick={(event) => {
             event.stopPropagation();
             onOpen();
@@ -245,7 +244,7 @@ export function StoryCard({
         <div className="entity-card-top">
           <span className="type-label">{item.type}</span>
           {canEdit && (
-            <EntityMenu itemType="story item" onEdit={onEdit} onDelete={onDelete} />
+            <EntityMenu itemType="story item" customColor={item.nameColor || active.nameColor} onEdit={onEdit} onDelete={onDelete} />
           )}
         </div>
         <button
@@ -342,7 +341,7 @@ export function MotifCard({
         {item.midiUrl && (
           <MidiBannerPreview
             url={item.midiUrl}
-            noteColor={item.nameColor || "#292929"}
+            noteColor={item.nameColor}
             barCount={item.midiBarCount || 4}
             beatsPerBar={item.midiTimeNumerator || 4}
           />
@@ -352,7 +351,7 @@ export function MotifCard({
         <div className="entity-card-top">
           <span className="type-label motif-label">LEITMOTIF</span>
           {canEdit && (
-            <EntityMenu itemType="leitmotif" onEdit={onEdit} onDelete={onDelete} />
+            <EntityMenu itemType="leitmotif" customColor={item.nameColor || active.nameColor} onEdit={onEdit} onDelete={onDelete} />
           )}
         </div>
         <button
@@ -418,6 +417,8 @@ export function MotifCard({
 export function TrackCard({
   item,
   active,
+  playerOpen,
+  onTogglePlayer,
   chronologicalNumber,
   canEdit,
   onOpen,
@@ -433,6 +434,8 @@ export function TrackCard({
 }: {
   item: Track;
   active: Soundtrack;
+  playerOpen: boolean;
+  onTogglePlayer: () => void;
   chronologicalNumber?: number;
   canEdit: boolean;
   onOpen: () => void;
@@ -446,7 +449,6 @@ export function TrackCard({
   isDropTarget?: boolean;
   dropPosition?: "before" | "after";
 }) {
-  const [playerOpen, setPlayerOpen] = useState(false);
   const descriptionPreview = firstDescriptionLine(item.description);
   const listeningUrl = item.listeningUrl?.trim() || "";
   const features = item.motifAppearances
@@ -480,7 +482,7 @@ export function TrackCard({
         title={listeningUrl ? (playerOpen ? "Hide embedded player" : "Show embedded player") : "No listening link"}
         onClick={(event) => {
           event.stopPropagation();
-          if (listeningUrl) setPlayerOpen((open) => !open);
+          if (listeningUrl) onTogglePlayer();
         }}
       >
         <AudioLines size={18} />
@@ -525,7 +527,7 @@ export function TrackCard({
       </div>
       {canEdit && (
         <div className="track-row-actions">
-          <EntityMenu itemType="track" onEdit={onEdit} onDelete={onDelete} />
+          <EntityMenu itemType="track" customColor={item.nameColor || active.nameColor} onEdit={onEdit} onDelete={onDelete} />
         </div>
       )}
       {playerOpen && listeningUrl && (
@@ -539,29 +541,27 @@ export function TrackCard({
 
 export function EntityMenu({
   itemType,
+  customColor,
   onEdit,
   onDelete,
 }: {
   itemType: "story item" | "leitmotif" | "track";
+  customColor?: string;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   return (
     <div
-      className="dropdown-wrap entity-menu"
+      className="entity-menu"
+      style={{ "--edit-icon-color": customColor } as CSSProperties}
       onClick={(event) => event.stopPropagation()}
     >
-      <button className="icon-button" aria-label={`${itemType} actions`}>
-        <MoreHorizontal size={18} />
+      <button className="icon-button edit-icon-button" aria-label={`Edit ${itemType}`} title={`Edit ${itemType}`} onClick={onEdit}>
+        <Pencil className="action-edit-icon" size={15} />
       </button>
-      <div className="dropdown">
-        <button onClick={onEdit}>
-          <Layers3 size={14} /> Edit {itemType}
-        </button>
-        <button className="danger" onClick={onDelete}>
-          <Trash2 size={14} /> Delete {itemType}
-        </button>
-      </div>
+      <button className="icon-button delete-icon-button" aria-label={`Delete ${itemType}`} title={`Delete ${itemType}`} onClick={onDelete}>
+        <Trash2 size={15} />
+      </button>
     </div>
   );
 }
@@ -602,11 +602,16 @@ export function RelatedBlock({
               style={{
                 color: row.nameColor || "#292929",
                 "--related-item-color": row.nameColor || "#292929",
+                "--related-item-color-dark": row.nameColor || "#f0f0ec",
               } as CSSProperties}
             >
               {getIcon?.(row) ?? icon}
               {row.name}
-              <ArrowRight size={13} />
+              <ArrowRight
+                className="related-navigation-arrow"
+                size={13}
+                style={{ color: row.nameColor, "--related-arrow-color": row.nameColor } as CSSProperties}
+              />
             </button>
           ))}
         </div>

@@ -5,8 +5,8 @@ import {
   Clock3,
   FileDown,
   Heart,
-  MoreHorizontal,
   Music2,
+  Pencil,
   Workflow,
   Plus,
   Share2,
@@ -185,35 +185,33 @@ export default function SoundtrackPage({
           </button>
           {canEdit && (
             <button
-              className="button button-outline"
+              className="icon-button edit-icon-button"
+              style={{ "--edit-icon-color": soundtrack.nameColor } as CSSProperties}
+              aria-label="Edit soundtrack details"
+              title="Edit soundtrack details"
               onClick={onEditSoundtrack}
             >
-              Edit details
+              <Pencil className="action-edit-icon" size={16} />
             </button>
           )}
-          <div className="dropdown-wrap">
+          <button className="icon-button" aria-label="Export Markdown" title="Export Markdown" onClick={() => exportMarkdown(soundtrack)}>
+            <FileDown size={16} />
+          </button>
+          {canEdit && !offlineMode && (
             <button
               className="icon-button"
-              aria-label="More soundtrack actions"
+              aria-label="Share access"
+              title="Share access"
+              onClick={onShare}
             >
-              <MoreHorizontal size={21} />
+              <Share2 size={16} />
             </button>
-            <div className="dropdown">
-              <button onClick={() => exportMarkdown(soundtrack)}>
-                <FileDown size={15} /> Export Markdown
-              </button>
-              {canEdit && !offlineMode && (
-                <button onClick={onShare}>
-                  <Share2 size={15} /> Share access
-                </button>
-              )}
-              {canDelete && (
-                <button className="danger" onClick={onDeleteSoundtrack}>
-                  <Trash2 size={15} /> Delete soundtrack
-                </button>
-              )}
-            </div>
-          </div>
+          )}
+          {canDelete && (
+            <button className="icon-button delete-icon-button" aria-label="Delete soundtrack" title="Delete soundtrack" onClick={onDeleteSoundtrack}>
+              <Trash2 size={16} />
+            </button>
+          )}
         </div>
       </section>
 
@@ -317,7 +315,7 @@ export default function SoundtrackPage({
       </section>}
 
       <footer className="page-footer">
-        Soundtracker <span>·</span> Keep the music connected to the story.
+        Soundtracker
       </footer>
     </div>
   );

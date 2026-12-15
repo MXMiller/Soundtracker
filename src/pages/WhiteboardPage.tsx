@@ -71,17 +71,17 @@ const FILTERS: Array<{ key: BoardFilter; label: string; icon: typeof BookOpen }>
 ];
 
 const RELATION_FILTERS: Array<{ key: BoardLinkKind; label: string }> = [
+  { key: "motif-track", label: "Features" },
   { key: "story-motif", label: "Represents" },
   { key: "story-track", label: "Associated with" },
-  { key: "motif-track", label: "Features" },
   { key: "motif-reference", label: "References" },
   { key: "track-track", label: "Related to" },
 ];
 
 const EDGE_COLORS: Record<BoardLinkKind, string> = {
-  "story-motif": "#e63946",
-  "story-track": "#d99712",
-  "motif-track": "#2878d0",
+  "motif-track": "#e63946",
+  "story-motif": "#f2bd00",
+  "story-track": "#2878d0",
   "motif-reference": "#9b4de0",
   "track-track": "#2f7d5a",
 };
@@ -347,6 +347,10 @@ export default function WhiteboardPage({
     () => edges.filter((edge) => visibleRelationships[edge.kind] && visibleNodeKeys.has(edge.from) && visibleNodeKeys.has(edge.to)),
     [edges, visibleNodeKeys, visibleRelationships],
   );
+  const layeredVisibleEdges = useMemo(() => {
+    const layerOrder = RELATION_FILTERS.map(({ key }) => key);
+    return [...visibleEdges].sort((left, right) => layerOrder.indexOf(right.kind) - layerOrder.indexOf(left.kind));
+  }, [visibleEdges]);
   const nodeByKey = useMemo(() => new Map(visibleNodes.map((node) => [node.key, node])), [visibleNodes]);
 
   const maxX = Math.max(0, ...Object.values(positions).map((point) => point.x + NODE_WIDTH));
@@ -779,13 +783,13 @@ export default function WhiteboardPage({
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#9b4de0" />
               </marker>
               <marker id="whiteboard-arrow-story-track" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#d99712" />
-              </marker>
-              <marker id="whiteboard-arrow-motif-track" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#2878d0" />
               </marker>
+              <marker id="whiteboard-arrow-motif-track" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#e63946" />
+              </marker>
             </defs>
-          {visibleEdges.map((edge) => {
+          {layeredVisibleEdges.map((edge) => {
               const from = positions[edge.from];
               const to = positions[edge.to];
               if (!from || !to) return null;
@@ -807,7 +811,7 @@ export default function WhiteboardPage({
           </svg>
 
           {showRelationshipLabels && <div className="whiteboard-edge-label-layer" style={{ width: boardWidth, height: boardHeight }}>
-            {visibleEdges.map((edge) => {
+            {layeredVisibleEdges.map((edge) => {
               const from = positions[edge.from];
               const to = positions[edge.to];
               if (!from || !to) return null;
@@ -840,7 +844,7 @@ export default function WhiteboardPage({
                 key={node.key}
                 className={`whiteboard-node node-${node.kind}`}
                 data-board-node={node.key}
-                style={{ left: position.x, top: position.y, transform: `scale(${getNodeScale(zoom)})`, transformOrigin: "top left", "--node-name-color": node.color || "#242424" } as CSSProperties}
+                style={{ left: position.x, top: position.y, transform: `scale(${getNodeScale(zoom)})`, transformOrigin: "top left", "--node-name-color": node.color || "var(--whiteboard-node-default-name-color)" } as CSSProperties}
                 onPointerDown={(event) => startNodeMove(event, node.key)}
                 onClick={() => onNodeClick(node)}
               >
@@ -897,7 +901,7 @@ export default function WhiteboardPage({
               onPointerDown={onOverviewPointerDown}
             >
               <rect x={overviewBounds.left} y={overviewBounds.top} width={overviewBounds.width} height={overviewBounds.height} fill="#fff" />
-              {visibleEdges.map((edge) => {
+              {layeredVisibleEdges.map((edge) => {
                 const from = positions[edge.from];
                 const to = positions[edge.to];
                 if (!from || !to) return null;

@@ -12,10 +12,12 @@ import {
   LogIn,
   LogOut,
   Menu,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Share2,
+  Sun,
   Trash2,
   Upload,
   X,
@@ -249,7 +251,6 @@ function App() {
     email: string;
     firstSentAt: number;
   } | null>(null);
-  const [profileQuery, setProfileQuery] = useState("");
   const [page, setPage] = useState<Page>("library");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [section, setSection] = useState<Section>("tracks");
@@ -367,8 +368,35 @@ function App() {
     useState<CreatedItemNotice | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return window.localStorage.getItem("soundtracker-theme") === "dark";
+    } catch {
+      return false;
+    }
+  });
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = darkMode ? "dark" : "light";
+    root.dataset.themeSwitching = "true";
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        delete root.dataset.themeSwitching;
+      });
+    });
+    try {
+      window.localStorage.setItem("soundtracker-theme", darkMode ? "dark" : "light");
+    } catch {
+      // Keep the selected theme for this session if storage is unavailable.
+    }
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [darkMode]);
   useEffect(() => {
     if (offlineMode) {
       setAuthReady(true);
@@ -1945,6 +1973,18 @@ function App() {
           </button>
         </nav>
         <div className="sidebar-spacer" />
+        <button
+          type="button"
+          className="sidebar-theme-toggle"
+          aria-label={darkMode ? "Turn dark mode off" : "Turn dark mode on"}
+          aria-pressed={darkMode}
+          title={darkMode ? "Turn dark mode off" : "Turn dark mode on"}
+          onClick={() => setDarkMode((enabled) => !enabled)}
+        >
+          {darkMode ? <Sun size={17} /> : <Moon size={17} />}
+          <span>Dark mode</span>
+          <span className="sidebar-theme-status">{darkMode ? "On" : "Off"}</span>
+        </button>
         <div className="account">
           <button className="account-profile" onClick={() => !session && !offlineMode
             ? openSignInPage()
@@ -2050,23 +2090,23 @@ function App() {
             profile={viewedProfile}
             email={profileViewId === currentUser.id ? session?.user.email || "" : ""}
             isOwnProfile={profileViewId === currentUser.id}
-            soundtracks={soundtracks.filter((item) => item.ownerId === profileViewId && (profileViewId === currentUser.id || item.visibility !== "private"))}
-            query={profileQuery}
-            onQueryChange={setProfileQuery}
+            soundtracks={soundtracks}
+            favoriteIds={favoriteIds}
+            onOpenSoundtrack={(item) => {
+              setProfileReturnId(null);
+              setProfileViewId(null);
+              setDetailReturnSection(null);
+              setActiveId(item.id);
+              setSection("tracks");
+              setDetail(null);
+              setDetailHistory([]);
+            }}
+            onFavorite={toggleFavorite}
+            onOpenProfile={openProfile}
             onSave={saveProfile}
             onRequestPasswordChange={requestPasswordChange}
             onDeleteAccount={deleteAccount}
             offlineMode={offlineMode}
-            onOpenSoundtrack={(item) => {
-              setProfileReturnId(profileViewId);
-              setProfileViewId(null);
-              setActiveId(item.id);
-              setPage(profileViewId === currentUser.id ? "library" : "explore");
-              setSection("tracks");
-              setDetail(null);
-            }}
-            onFavorite={toggleFavorite}
-            favoriteIds={favoriteIds}
           />
         ) : <div className="content profile-loading">Loading profile…</div> : <AppPageRouter
           page={page}
@@ -2315,6 +2355,8 @@ function CreateItemPicker({
   onCreate: (kind: "story" | "motif" | "track") => void;
   onCreateSoundtrack: () => void;
 }) {
+  const [itemKind, setItemKind] = useState<"story" | "motif" | "track">("track");
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal create-item-modal" onClick={(event) => event.stopPropagation()}>
@@ -2340,10 +2382,19 @@ function CreateItemPicker({
                   ))}
                 </select>
               </label>
-              <div className="create-item-options">
-                <button onClick={() => onCreate("track")}>Track</button>
-                <button onClick={() => onCreate("motif")}>Leitmotif</button>
-                <button onClick={() => onCreate("story")}>Story item</button>
+              <label className="field">
+                <span>Item type</span>
+                <select value={itemKind} onChange={(event) => setItemKind(event.target.value as typeof itemKind)}>
+                  <option value="track">Track</option>
+                  <option value="motif">Leitmotif</option>
+                  <option value="story">Story item</option>
+                </select>
+              </label>
+              <div className="modal-footer">
+                <button className="create-item-secondary" onClick={onClose}>Cancel</button>
+                <button className="create-item-primary" onClick={() => onCreate(itemKind)}>
+                  Create <ArrowRight size={15} />
+                </button>
               </div>
             </>
           ) : (
@@ -3496,7 +3547,7 @@ function ModalView({
                   rows={3}
                 />
               </Field>
-              <Field label="Features (leitmotifs)">
+              <Field label="Featured leitmotifs">
                 {active?.leitmotifs.length ? (
                   <CheckList
                     items={active.leitmotifs.map((x) => ({
@@ -3819,7 +3870,7 @@ function TrackMotifAppearanceEditor({
                 <div className="appearance-editor-heading">
                   <strong>Appearance {index + 1}</strong>
                   <button
-                    className="icon-button"
+                    className="icon-button delete-icon-button"
                     type="button"
                     aria-label={`Remove appearance ${index + 1}`}
                     onClick={() =>

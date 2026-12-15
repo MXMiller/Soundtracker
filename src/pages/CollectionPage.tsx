@@ -33,15 +33,15 @@ const pageCopy: Record<ViewPage, { title: string; description: string }> = {
     description: "A little space for all the music in your head.",
   },
   explore: {
-    title: "Find your next inspiration.",
+    title: "Find your next inspiration",
     description: "Explore the musical worlds others have created.",
   },
   favorites: {
-    title: "Your saved soundtracks.",
+    title: "Your saved soundtracks",
     description: "A little collection of music you want to return to.",
   },
   shared: {
-    title: "Made together.",
+    title: "Made together",
     description: "Soundtracks others have invited you to work on.",
   },
 };
@@ -120,7 +120,7 @@ export function CollectionPage({
             </span>
             <div>
               <strong>{soundtracks.filter(isMine).length}</strong>
-              <small>Your soundtracks</small>
+              <small>Soundtracks</small>
             </div>
           </div>
           <div>
@@ -129,7 +129,7 @@ export function CollectionPage({
             </span>
             <div>
               <strong>{favoriteIds.length}</strong>
-              <small>Saved favorites</small>
+              <small>Favorites</small>
             </div>
           </div>
           <div>
@@ -236,7 +236,7 @@ export function CollectionPage({
         </button>
       )}
       <footer className="page-footer">
-        Soundtracker <span>·</span> Keep the music connected to the story.
+        Soundtracker
       </footer>
     </div>
   );

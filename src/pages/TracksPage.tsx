@@ -1,5 +1,6 @@
 import { ExternalLink, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { TrackCard } from "../components/EntityCards";
 import { useLinkArtwork } from "../components/useLinkArtwork";
 import type { Soundtrack, SoundtrackAlbum, Track } from "../types";
@@ -67,6 +68,7 @@ export default function TracksPage({
   onReorder,
   onReorderChronological,
 }: TracksPageProps) {
+  const [openPlayerTrackId, setOpenPlayerTrackId] = useState<string | null>(null);
   const [draggedTrackId, setDraggedTrackId] = useState<string | null>(null);
   const [draggedAlbumId, setDraggedAlbumId] = useState<string | null>(null);
   const [trackDropTarget, setTrackDropTarget] = useState<TrackDropTarget | null>(null);
@@ -78,6 +80,7 @@ export default function TracksPage({
   const [importingAlbumTracks, setImportingAlbumTracks] = useState(false);
   const [albumImportError, setAlbumImportError] = useState("");
   const [linkTitles, setLinkTitles] = useState<Record<string, string>>({});
+  useEffect(() => setOpenPlayerTrackId(null), [soundtrack.id]);
   const albums = getSoundtrackAlbums(soundtrack);
   const playlistLinks = getSoundtrackPlaylistLinks(soundtrack);
   const playlistLinksKey = playlistLinks.join("\n");
@@ -354,7 +357,8 @@ export default function TracksPage({
               {canEdit && (
                 <div className="tracklist-album-actions">
                   <button
-                    className="icon-button"
+                    className="icon-button edit-icon-button"
+                    style={{ "--edit-icon-color": soundtrack.nameColor } as CSSProperties}
                     type="button"
                     aria-label={`Edit ${albumTitle(album, albumIndex)}`}
                     title="Edit album"
@@ -362,10 +366,10 @@ export default function TracksPage({
                     onClick={() => openAlbumEditor(album)}
                     onDragStart={(event) => event.stopPropagation()}
                   >
-                    <Pencil size={15} />
+                    <Pencil className="action-edit-icon" size={15} />
                   </button>
                   <button
-                    className="icon-button"
+                    className="icon-button delete-icon-button"
                     type="button"
                     aria-label={`Delete ${albumTitle(album, albumIndex)}`}
                     title="Delete album"
@@ -383,6 +387,8 @@ export default function TracksPage({
                 key={item.id}
                 item={item}
                 active={soundtrack}
+                playerOpen={openPlayerTrackId === item.id}
+                onTogglePlayer={() => setOpenPlayerTrackId((current) => current === item.id ? null : item.id)}
                 canEdit={canEdit}
                 onOpen={() => onOpen(item, visibleTrackOrder, "albums")}
                 onEdit={() => onEdit(item)}
@@ -437,6 +443,8 @@ export default function TracksPage({
               key={item.id}
               item={item}
               active={soundtrack}
+              playerOpen={openPlayerTrackId === item.id}
+              onTogglePlayer={() => setOpenPlayerTrackId((current) => current === item.id ? null : item.id)}
               canEdit={canEdit}
               onOpen={() => onOpen(item, visibleTrackOrder, "albums")}
               onEdit={() => onEdit(item)}
@@ -486,6 +494,8 @@ export default function TracksPage({
               key={item.id}
               item={item}
               active={soundtrack}
+              playerOpen={openPlayerTrackId === item.id}
+              onTogglePlayer={() => setOpenPlayerTrackId((current) => current === item.id ? null : item.id)}
               chronologicalNumber={chronologicalNumbers.get(item.id)}
               canEdit={canEdit}
               onOpen={() => onOpen(item, visibleTrackOrder, "chronological")}

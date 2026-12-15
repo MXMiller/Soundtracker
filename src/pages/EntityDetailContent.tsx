@@ -188,23 +188,19 @@ export function EntityDetailContent({
     ? (entity as Track).listeningUrl?.trim() || ""
     : "";
   const canSeekTrack = trackListeningUrl && supportsTrackTimestampSeeking(trackListeningUrl);
-  const entityAccent = isStory || isMotif
-    ? entity.nameColor || "#292929"
-    : active.nameColor || "#292929";
-  const bannerBackground = isStory
-    ? entity.nameColor || "#292929"
-    : isMotif
-      ? "#ffffff"
-      : entity.nameColor || active.nameColor || "#292929";
+  const entityAccent = entity.nameColor || active.nameColor || "#292929";
+  const bannerBackground = isMotif ? "#ffffff" : entity.nameColor || undefined;
   const bannerLine = isStory
-    ? contrastingStaffLine(bannerBackground)
+    ? contrastingStaffLine(entity.nameColor || "#292929")
     : isMotif
       ? entity.nameColor || "#292929"
-      : contrastingInk(bannerBackground);
+      : contrastingInk(entity.nameColor || "#292929");
   return (
     <div
       className="content entity-page"
-      style={{ "--entity-accent": entityAccent } as CSSProperties}
+      style={{
+        "--entity-accent": entityAccent,
+      } as CSSProperties}
     >
       <button className="back-link" onClick={onBack}>
         <ArrowLeft size={15} /> Back to <span style={{ color: backLabelColor }}>{backLabel}</span>
@@ -219,11 +215,14 @@ export function EntityDetailContent({
         >
           {trackArtwork && <img className="link-artwork-image" src={trackArtwork} alt={`${trackAlbum?.name || "Album"} cover art`} />}
           {trackArtwork ? null : isStory ? (
-            <StoryIcon size={34} style={{ color: bannerLine }} />
+            <StoryIcon size={34} />
           ) : isMotif ? (
-            <Music2 size={34} style={{ color: bannerLine }} />
+            <Music2
+              size={34}
+              style={{ color: entity.nameColor || "var(--leitmotif-banner-icon-default)" }}
+            />
           ) : (
-            <AudioLines size={34} style={{ color: bannerLine }} />
+            <AudioLines size={34} />
           )}
         </div>
         <div className="entity-page-intro">
@@ -317,11 +316,17 @@ export function EntityDetailContent({
             )}
             {canEdit && (
               <>
-                <button className="button button-outline" onClick={onEdit}>
-                  Edit page
+                <button
+                  className="icon-button edit-icon-button entity-page-edit-button"
+                  style={{ "--edit-icon-color": entity.nameColor || active.nameColor } as CSSProperties}
+                  onClick={onEdit}
+                  aria-label="Edit page"
+                  title="Edit page"
+                >
+                  <Pencil className="action-edit-icon" size={15} />
                 </button>
                 <button
-                  className="icon-button entity-page-delete-button"
+                  className="icon-button delete-icon-button entity-page-delete-button"
                   onClick={onDelete}
                   aria-label="Delete page"
                 >
@@ -414,23 +419,31 @@ export function EntityDetailContent({
                         <div className="track-connection-head">
                           <button
                             className="track-connection-link"
-                            style={{ "--related-item-color": motif.nameColor || "#292929" } as CSSProperties}
+                            style={{
+                              "--related-item-color": motif.nameColor || "#292929",
+                              "--related-item-color-dark": motif.nameColor || "#f0f0ec",
+                            } as CSSProperties}
                             onClick={() => onNavigate(motif)}
                           >
                             <Music2 size={15} />
                             <span style={{ color: motif.nameColor }}>{motif.name}</span>
-                            <ArrowRight size={13} />
+                            <ArrowRight
+                              className="related-navigation-arrow"
+                              size={13}
+                              style={{ color: motif.nameColor, "--related-arrow-color": motif.nameColor } as CSSProperties}
+                            />
                           </button>
                         </div>
                         <div className="track-connection-appearances">
                           {canEdit && onEditTrackMotif && (
                             <button
-                              className="appearance-edit-button"
+                              className="appearance-edit-button edit-icon-button"
+                              style={{ "--edit-icon-color": motif.nameColor || active.nameColor } as CSSProperties}
                               aria-label="Edit appearances"
                               title="Edit appearances"
                               onClick={() => onEditTrackMotif(association.leitmotifId)}
                             >
-                              <Pencil size={13} />
+                              <Pencil className="action-edit-icon" size={13} />
                             </button>
                           )}
                           {!(canEdit && onEditTrackMotif) && (
@@ -482,7 +495,7 @@ export function EntityDetailContent({
           <MidiVisualizer
             url={midiUrl}
             fileName={(entity as Leitmotif).midiFileName}
-            noteColor={(entity as Leitmotif).nameColor || "#292929"}
+            noteColor={(entity as Leitmotif).nameColor}
             barCount={(entity as Leitmotif).midiBarCount || 4}
             beatsPerBar={(entity as Leitmotif).midiTimeNumerator || 4}
             defaultTempoBpm={(entity as Leitmotif).midiTempoBpm}

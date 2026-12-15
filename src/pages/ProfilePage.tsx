@@ -1,38 +1,36 @@
 import { useState } from "react";
 import { Check, KeyRound, Pencil, Save } from "lucide-react";
+import { SoundtrackCard } from "../components/EntityCards";
 import type { Soundtrack } from "../types";
 import type { UserProfile } from "../types/supabase";
-import { PageSearch, SoundtrackCard } from "../components/EntityCards";
 import { contrastingInk, profileInitials } from "../utils";
 
 export default function ProfilePage({
   profile,
   email,
   isOwnProfile,
-  offlineMode,
   soundtracks,
+  favoriteIds,
+  offlineMode,
+  onOpenSoundtrack,
+  onFavorite,
+  onOpenProfile,
   onSave,
   onRequestPasswordChange,
   onDeleteAccount,
-  onOpenSoundtrack,
-  onFavorite,
-  favoriteIds,
-  query,
-  onQueryChange,
 }: {
   profile: UserProfile;
   email: string;
   isOwnProfile: boolean;
-  offlineMode?: boolean;
   soundtracks: Soundtrack[];
+  favoriteIds: string[];
+  offlineMode?: boolean;
+  onOpenSoundtrack: (soundtrack: Soundtrack) => void;
+  onFavorite: (soundtrack: Soundtrack) => void;
+  onOpenProfile: (userId: string) => void;
   onSave: (values: { username: string; description: string; avatarColor: string }) => Promise<void>;
   onRequestPasswordChange: () => Promise<string | null>;
   onDeleteAccount: (email: string, password: string) => Promise<string | null>;
-  onOpenSoundtrack: (item: Soundtrack) => void;
-  onFavorite: (item: Soundtrack) => void;
-  favoriteIds: string[];
-  query: string;
-  onQueryChange: (value: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [username, setUsername] = useState(profile.username);
@@ -43,11 +41,38 @@ export default function ProfilePage({
   const [passwordEmailSent, setPasswordEmailSent] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
-  const [deleteEmail, setDeleteEmail] = useState("");
+  const [deleteUsername, setDeleteUsername] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  const profileSoundtracks = soundtracks
+    .filter((item) => item.ownerId === profile.id && (isOwnProfile || item.visibility !== "private"))
+    .sort((first, second) => {
+      const firstOrder = isOwnProfile
+        ? first.userLibraryOrder ?? first.libraryOrder ?? Number.MAX_SAFE_INTEGER
+        : first.libraryOrder ?? Number.MAX_SAFE_INTEGER;
+      const secondOrder = isOwnProfile
+        ? second.userLibraryOrder ?? second.libraryOrder ?? Number.MAX_SAFE_INTEGER
+        : second.libraryOrder ?? Number.MAX_SAFE_INTEGER;
+      return firstOrder - secondOrder;
+    });
+  function cancelEditing() {
+    if (busy) return;
+    setUsername(profile.username);
+    setDescription(profile.description || "");
+    setAvatarColor(profile.avatar_color || "");
+    setSaveError("");
+    setPasswordEmailSent(false);
+    setEditing(false);
+  }
+  function closeDeleteConfirmation() {
+    if (deleteBusy) return;
+    setDeleteConfirmationOpen(false);
+    setDeleteUsername("");
+    setDeletePassword("");
+    setDeleteError("");
+  }
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -85,13 +110,13 @@ export default function ProfilePage({
   async function deleteAccount(event: React.FormEvent) {
     event.preventDefault();
     setDeleteError("");
-    if (deleteEmail.trim().toLowerCase() !== email.trim().toLowerCase()) {
-      setDeleteError("The email address does not match this account.");
+    if (deleteUsername.trim().toLowerCase() !== profile.username.trim().toLowerCase()) {
+      setDeleteError("The username does not match this account.");
       return;
     }
     setDeleteBusy(true);
     try {
-      const error = await onDeleteAccount(deleteEmail, deletePassword);
+      const error = await onDeleteAccount(email, deletePassword);
       if (error) setDeleteError(error);
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : "Could not delete this account.");
@@ -102,103 +127,148 @@ export default function ProfilePage({
 
   return (
     <div className="content library-page profile-page">
-      <div className="welcome-row profile-welcome-row">
-        <div className="profile-heading">
-          <div
-            className="avatar profile-avatar"
-            style={profile.avatar_color ? {
-              backgroundColor: profile.avatar_color,
-              color: contrastingInk(profile.avatar_color),
-            } : undefined}
+      {editing && isOwnProfile ? (
+        <div className="modal-backdrop profile-editor-backdrop" onClick={cancelEditing}>
+          <section
+            className="modal profile-editor-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-editor-title"
+            onClick={(event) => event.stopPropagation()}
           >
-            {profileInitials(profile.username)}
-          </div>
-          <div className="profile-heading-copy">
-            <div className="eyebrow muted-eyebrow">SOUNDTRACKER PROFILE</div>
-            <h1>{profile.username}</h1>
-            <p>{profile.description}</p>
-          </div>
-        </div>
-        {isOwnProfile && !editing && (
-          <div className="welcome-actions">
-            <button className="button button-outline" onClick={() => setEditing(true)}><Pencil size={15} /> Edit profile</button>
-          </div>
-        )}
-      </div>
-
-      {editing && (
-        <form className="profile-edit-form" onSubmit={save}>
-          {!offlineMode && <label className="field"><span>Email</span><input type="email" value={email} readOnly autoComplete="email" /></label>}
-          <label className="field"><span>Username</span><input required minLength={3} maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} /></label>
-          <label className="field"><span>About</span><textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-          <label className="field"><span>Profile icon color</span><input type="color" value={avatarColor || "#d4c2a1"} onChange={(event) => setAvatarColor(event.target.value)} /></label>
-          {!offlineMode && <div className="field profile-password-field">
-            <span>Password</span>
-            <div className="profile-password-action">
-              <button type="button" className="button button-outline" onClick={requestPasswordChange} disabled={passwordBusy}>
-                <KeyRound size={15} /> {passwordBusy ? "Sending email…" : "Change password"}
-              </button>
-              {passwordEmailSent && <span className="password-email-sent" role="status">Password change email sent.</span>}
+            <div className="modal-head">
+              <div>
+                <div className="eyebrow muted-eyebrow">SOUNDTRACKER PROFILE</div>
+                <h2 id="profile-editor-title">Edit profile</h2>
+              </div>
             </div>
-            <small>We’ll email you a secure link to update your password.</small>
-          </div>}
-          {saveError && <p className="form-error">{saveError}</p>}
-          <div className="profile-actions"><button className="button button-primary" disabled={busy}><Save size={15} /> Save profile</button><button type="button" className="button button-outline" onClick={() => setEditing(false)}>Cancel</button></div>
-        </form>
-      )}
-      {editing && isOwnProfile && !offlineMode && (
-        <section className="profile-danger-zone" aria-labelledby="delete-account-title">
-          <div>
-            <h2 id="delete-account-title">Delete account</h2>
-            <p>This permanently deletes your account and its soundtracks. This can’t be undone.</p>
+            <form className="modal-form profile-edit-form" onSubmit={save}>
+              {!offlineMode && <label className="field"><span>Email</span><input type="email" value={email} readOnly autoComplete="email" /></label>}
+              <label className="field"><span>Username</span><input required minLength={3} maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} /></label>
+              <label className="field"><span>About</span><textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+              <label className="field"><span>Profile icon color</span><input type="color" value={avatarColor || "#d4c2a1"} onChange={(event) => setAvatarColor(event.target.value)} /></label>
+              {!offlineMode && <div className="field profile-password-field">
+                <span>Password</span>
+                <div className="profile-password-action">
+                  <button type="button" className="button button-outline" onClick={requestPasswordChange} disabled={passwordBusy}>
+                    <KeyRound size={15} /> {passwordBusy ? "Sending email…" : "Change password"}
+                  </button>
+                  {passwordEmailSent && <span className="password-email-sent" role="status">Password change email sent.</span>}
+                </div>
+                <small>We’ll email you a secure link to update your password.</small>
+              </div>}
+              {saveError && <p className="form-error">{saveError}</p>}
+              <div className="modal-footer">
+                <button type="button" className="button button-ghost" onClick={cancelEditing}>Cancel</button>
+                <button className="button button-primary" disabled={busy}><Save size={15} /> Save profile</button>
+              </div>
+            </form>
+            {!offlineMode && <section className="profile-danger-zone profile-editor-danger-zone" aria-labelledby="delete-account-title">
+              <div>
+                <h2 id="delete-account-title">Delete account</h2>
+                <p>This permanently deletes your account and its soundtracks. This can’t be undone.</p>
+              </div>
+              <button
+                type="button"
+                className="button button-danger"
+                onClick={() => { setDeleteConfirmationOpen(true); setDeleteError(""); }}
+              >
+                Delete account
+              </button>
+            </section>}
+          </section>
+        </div>
+      ) : (
+        <>
+          <div className="welcome-row profile-welcome-row">
+            <div className="profile-heading">
+              <div
+                className="avatar profile-avatar"
+                style={profile.avatar_color ? {
+                  backgroundColor: profile.avatar_color,
+                  color: contrastingInk(profile.avatar_color),
+                } : undefined}
+              >
+                {profileInitials(profile.username)}
+              </div>
+              <div className="profile-heading-copy">
+                <div className="eyebrow muted-eyebrow">SOUNDTRACKER PROFILE</div>
+                <h1>{profile.username}</h1>
+              </div>
+            </div>
+            {isOwnProfile && <div className="welcome-actions">
+              <button className="button button-outline profile-edit-button" onClick={() => setEditing(true)}><Pencil className="action-edit-icon" size={15} /> Edit profile</button>
+            </div>}
           </div>
-          {!deleteConfirmationOpen ? (
-            <button
-              type="button"
-              className="button button-danger"
-              onClick={() => { setDeleteConfirmationOpen(true); setDeleteError(""); }}
-            >
-              Delete account
-            </button>
+          <section className="profile-about-section">
+            <h2>About</h2>
+            <p>{profile.description || "No profile description yet."}</p>
+          </section>
+          <div className="section-toolbar profile-soundtracks-toolbar">
+            <div className="list-title">
+              <h2>{isOwnProfile ? "Your soundtracks" : `${profile.username}’s soundtracks`}</h2>
+            </div>
+          </div>
+          {profileSoundtracks.length ? (
+            <div className="library-grid">
+              {profileSoundtracks.map((item) => (
+                <SoundtrackCard
+                  key={item.id}
+                  item={item}
+                  isMine={isOwnProfile}
+                  isFavorite={favoriteIds.includes(item.id)}
+                  onOpen={() => onOpenSoundtrack(item)}
+                  onFavorite={() => onFavorite(item)}
+                  onOpenProfile={onOpenProfile}
+                />
+              ))}
+            </div>
           ) : (
-            <form className="delete-account-confirmation" onSubmit={deleteAccount}>
+            <div className="empty-library profile-soundtracks-empty">
+              <h3>No soundtracks to show</h3>
+              <p>{isOwnProfile ? "Soundtracks you create will appear here." : "This user has no public soundtracks yet."}</p>
+            </div>
+          )}
+          {saved && <p className="profile-saved"><Check size={14} /> Profile saved</p>}
+        </>
+      )}
+      {deleteConfirmationOpen && (
+        <div className="modal-backdrop profile-delete-backdrop" onClick={closeDeleteConfirmation}>
+          <section
+            className="modal profile-delete-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-delete-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <div className="eyebrow muted-eyebrow">ACCOUNT SECURITY</div>
+                <h2 id="profile-delete-title">Delete account</h2>
+              </div>
+            </div>
+            <form className="modal-form" onSubmit={deleteAccount}>
+              <p className="modal-intro">This permanently deletes your profile and all its soundtracks. Enter your username and password to confirm.</p>
               <label className="field">
-                <span>Type your account email: {email}</span>
-                <input required type="email" autoComplete="email" value={deleteEmail} onChange={(event) => setDeleteEmail(event.target.value)} />
+                <span>Username</span>
+                <input required autoComplete="username" value={deleteUsername} onChange={(event) => setDeleteUsername(event.target.value)} />
               </label>
               <label className="field">
-                <span>Enter your password</span>
+                <span>Password</span>
                 <input required type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
               </label>
               {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
-              <div className="profile-actions">
+              <div className="modal-footer">
+                <button type="button" className="button button-ghost" disabled={deleteBusy} onClick={closeDeleteConfirmation}>Cancel</button>
                 <button className="button button-danger" disabled={deleteBusy}>
                   {deleteBusy ? "Deleting account…" : "Permanently delete account"}
                 </button>
-                <button type="button" className="button button-outline" disabled={deleteBusy} onClick={() => { setDeleteConfirmationOpen(false); setDeleteEmail(""); setDeletePassword(""); setDeleteError(""); }}>Cancel</button>
               </div>
             </form>
-          )}
-        </section>
+          </section>
+        </div>
       )}
-      {saved && <p className="profile-saved"><Check size={14} /> Profile saved</p>}
-
-      <div className="section-toolbar">
-        <div className="list-title"><h2>{isOwnProfile ? "Your soundtracks" : `${profile.username}’s soundtracks`}</h2></div>
-        <PageSearch page="library" query={query} onChange={onQueryChange} />
-      </div>
-      {(() => {
-        const order = (item: Soundtrack) => isOwnProfile
-          ? item.userLibraryOrder ?? item.libraryOrder ?? Number.MAX_SAFE_INTEGER
-          : item.libraryOrder ?? Number.MAX_SAFE_INTEGER;
-        const filtered = [...soundtracks].sort((first, second) => order(first) - order(second)).filter((item) => `${item.name} ${item.composers.join(" ")}`.toLowerCase().includes(query.toLowerCase()));
-        return filtered.length ? (
-          <div className="library-grid">{filtered.map((item) => <SoundtrackCard key={item.id} item={item} isMine={isOwnProfile} isFavorite={favoriteIds.includes(item.id)} onOpen={() => onOpenSoundtrack(item)} onFavorite={() => onFavorite(item)} />)}</div>
-        ) : (
-          <div className="empty-library"><h3>{query ? "Nothing matched your search" : "No soundtracks to show"}</h3><p>{query ? "Try another title or composer." : isOwnProfile ? "Soundtracks you create will appear here." : "This user has no public soundtracks yet."}</p></div>
-        );
-      })()}
-      <footer className="page-footer">Soundtracker <span>·</span> Keep the music connected to the story.</footer>
+      <footer className="page-footer">Soundtracker</footer>
     </div>
   );
 }
