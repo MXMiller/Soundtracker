@@ -10,4 +10,4 @@
 | 12/08/26 | 1 hrs  | Visual/layout tweaks. | 
 | 12/09/26 | 8 hrs  | Visual tweaks. More leitmotif/track fields. Added midi playback for leitmotifs. Added built-in media players. Added automatic playlist/album track list imports. |
 | 12/10/26 | 2 hrs  | Added imported album art. |
-| 12/14/26 | 4 hrs. | Added dark mode. |
+| 12/14/26 | 8 hrs. | Added dark mode. Added change history for soundtracks and items. Added followers, update feed, messaging, comments, notifications, and moderation. |

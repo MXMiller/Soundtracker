@@ -541,6 +541,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   gap: 7px;
 }
 
+.playlist-link-input-wrap {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.playlist-link-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .playlist-link-row .icon-button {
   min-width: 36px;
   min-height: 36px;
@@ -1476,12 +1491,26 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .profile-about-section { max-width: 720px; }
 .profile-about-section h2 { margin: 0 0 10px; font-size: 24px; font-weight: 500; }
 .profile-about-section p { color: #555149; white-space: pre-wrap; }
-.profile-editor-card { width: min(680px, 100%); max-height: min(90vh, 830px); overflow: auto; background: #fff; }
-.profile-editor-card .modal-head { padding: 22px 26px 18px; }
+.profile-appearance-field > div { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.profile-appearance-field small { color: var(--muted); }
+.profile-back-button { margin: 0 0 12px; }
+.profile-settings-links { padding-top: 2px; }
+.profile-visibility-field small { color: var(--muted); }
+.profile-connections-page { margin-top: 24px; }
+.profile-connection-tabs { display: flex; gap: 18px; margin-top: 20px; border-bottom: 1px solid var(--line); }
+.profile-connection-tabs button { padding: 10px 2px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.profile-connection-tabs button.active { border-bottom-color: var(--ink); color: var(--ink); }
+.profile-editor-card { width: min(520px, 100%); max-height: min(90vh, 830px); overflow: auto; background: #fff; }
+.profile-editor-card .modal-head { padding: 21px 23px 16px; }
 .profile-editor-card .modal-head h2 { margin-top: 7px; font-family: var(--font-display, Georgia, serif); }
-.profile-editor-card .profile-edit-form { width: 100%; margin: 0; padding: 22px 26px 26px; }
-.profile-editor-card .modal-footer { margin-top: 22px; }
-.profile-editor-danger-zone { width: auto; margin: 0 26px 26px; }
+.profile-editor-card .profile-edit-form { width: 100%; margin: 0; padding: 18px 23px 21px; }
+.profile-editor-card .profile-edit-form .field { gap: 6px; margin: 0 0 14px; }
+.profile-editor-card .profile-edit-form .field > span { font-size: 10px; }
+.profile-editor-card .profile-edit-form .field input,
+.profile-editor-card .profile-edit-form .field textarea { padding: 9px 10px; border-radius: 2px; font-size: 13px; }
+.profile-editor-card .profile-edit-form .field input[type="color"] { width: 76px; min-height: 36px; padding: 3px; }
+.profile-editor-card .modal-footer { margin-top: 16px; }
+.profile-editor-danger-zone { width: auto; margin: 0 23px 21px; }
 .profile-delete-modal { width: min(520px, 100%); }
 .profile-delete-modal .modal-form { padding-top: 16px; }
 .profile-delete-modal .modal-intro { margin: 0 0 18px; color: #5b5851; line-height: 1.5; }
@@ -1493,8 +1522,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   gap: 14px;
   width: min(100%, 900px);
   margin: 8px 0 28px;
-  padding-top: 20px;
-  border-top: 1px solid #d8d6d0;
+  padding: 16px;
+  border: 1px solid #d8d0c1;
+  border-radius: 2px;
+  background: #fffdf7;
 }
 .about-support-email { color: inherit; text-underline-offset: 3px; }
 .about-support-email:hover { color: #9c4439; }
@@ -3344,8 +3375,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .track-appearance span,
 .empty-library p,
 .empty-state p,
-.modal-intro,
-.field-note,
 .detail-empty {
   font-family: var(--handwriting);
   font-size: 17px;
@@ -3357,6 +3386,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .modal-intro.delete-confirmation-copy {
   font-family: "DM Sans", sans-serif;
   font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+.modal-intro,
+.field-note {
+  font-family: "DM Sans", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
   line-height: 1.5;
   letter-spacing: normal;
 }
@@ -3437,6 +3475,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-size: 16px;
 }
 
+.modal-form .field-note {
+  font-size: 16px !important;
+  line-height: 1.5;
+}
+
 /* Make the smaller reading text comfortable at a glance. */
 .breadcrumbs {
   font-size: 12px;
@@ -3460,8 +3503,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .track-appearance span,
 .empty-library p,
 .empty-state p,
-.modal-intro,
-.field-note,
 .detail-empty {
   font-size: 24px;
   line-height: 1.2;
@@ -4193,7 +4234,7 @@ select {
 :root[data-theme="dark"] .card-bottom,
 :root[data-theme="dark"] .workspace-tabs,
 :root[data-theme="dark"] .section-toolbar,
-:root[data-theme="dark"] .profile-danger-zone { border-color: #444744; }
+:root[data-theme="dark"] .profile-danger-zone { border-color: #444744; background: #262829; }
 :root[data-theme="dark"] .workspace-tabs button { color: #b7b8b2; }
 :root[data-theme="dark"] .workspace-tabs button.active { border-color: #e7e7e1; color: #fff; }
 
@@ -4709,11 +4750,27 @@ button:hover > .action-edit-icon {
 .social-notice > svg { flex: none; color: var(--muted); }
 .social-notice button, .comment-meta button { padding: 0; border: 0; background: none; color: var(--ink); font-weight: 700; cursor: pointer; }
 .social-notice .social-notice-target { display: block; margin-top: 5px; color: var(--muted); font-weight: 500; text-decoration: underline; }
+.social-notice .social-notice-target.inline { display: inline; margin: 0; }
 .social-notice small { display: block; margin-top: 5px; color: var(--muted); }
 .messages-layout { display: grid; grid-template-columns: minmax(220px, 0.75fr) minmax(0, 2fr); gap: 18px; min-height: 450px; }
 .messages-contacts, .message-thread { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--social-surface); }
 .messages-contacts { display: flex; flex-direction: column; gap: 7px; max-height: 650px; overflow: auto; }
 .messages-contacts .field { margin-bottom: 8px; }
+.start-conversation-button { justify-content: center; margin-bottom: 10px; }
+.message-user-search { padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.message-user-search .field { margin: 0; }
+.search-input-wrap { display: flex; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--muted); }
+.search-input-wrap input { width: 100%; min-width: 0; padding: 9px 0; border: 0; outline: 0; background: transparent; color: var(--ink); }
+.message-search-result { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 6px; padding: 7px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.message-search-result:hover { background: var(--social-soft); }
+.message-conversation-list { display: grid; gap: 5px; }
+.message-conversation-list > button { display: flex; align-items: center; gap: 9px; padding: 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.message-conversation-list > button.selected, .message-conversation-list > button:hover { background: var(--social-soft); }
+.messages-empty-state { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 390px; color: var(--muted); text-align: center; }
+.messages-empty-state h2 { margin: 14px 0 5px; color: var(--ink); }
+.messages-empty-state p { max-width: 360px; margin: 0 0 16px; }
+.follow-request-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.follow-request-actions .button { padding: 6px 10px; font-size: .85rem; }
 .messages-contacts > button { display: flex; align-items: center; gap: 9px; padding: 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
 .messages-contacts > button.selected, .messages-contacts > button:hover { background: var(--social-soft); }
 .message-thread { display: flex; flex-direction: column; min-width: 0; }
@@ -4727,7 +4784,8 @@ button:hover > .action-edit-icon {
 .message-thread form input { flex: 1; min-width: 0; }
 .profile-social-actions { align-items: center; }
 .profile-social-counts { display: flex; gap: 28px; margin: 18px 0; }
-.profile-social-counts > div { display: flex; align-items: baseline; gap: 7px; }
+.profile-social-counts > button { display: flex; align-items: baseline; gap: 7px; padding: 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.profile-social-counts > button:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .profile-social-counts strong { font-size: 1.2rem; }
 .profile-social-counts span, .profile-follow-lists p { color: var(--muted); }
 .profile-follow-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin: 12px 0 28px; }
@@ -4742,6 +4800,7 @@ button:hover > .action-edit-icon {
 .soundtrack-contributors button { display: flex; align-items: baseline; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--social-surface); color: var(--ink); cursor: pointer; }
 .soundtrack-contributors small { color: var(--muted); }
 .soundtrack-activity { display: grid; gap: 5px; margin: 0 0 14px; }
+.soundtrack-activity-page { margin: 0 0 30px; }
 .soundtrack-activity h2 { margin: 0 0 3px; color: var(--muted); font: 0.82rem "DM Sans", sans-serif; text-transform: uppercase; letter-spacing: .08em; }
 .soundtrack-activity p { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: .82rem; }
 .soundtrack-activity p strong { color: var(--ink); }
@@ -4751,6 +4810,12 @@ button:hover > .action-edit-icon {
 .discussion-heading h2 { margin: 4px 0; font: 2rem var(--font-display, Georgia, serif); color: var(--ink); }
 .discussion-heading p { margin: 0; color: var(--muted); }
 .discussion-heading > span { display: flex; align-items: center; gap: 6px; }
+.discussion-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.discussion-heading-actions > span { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; }
+.discussion-collapse-button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--social-surface); color: var(--ink); font: inherit; cursor: pointer; }
+.discussion-collapse-button svg { transition: transform .18s ease; }
+.discussion-collapse-button svg.is-open { transform: rotate(180deg); }
+.discussion-owner-only-note { color: var(--muted); font: .9rem "DM Sans", sans-serif; }
 .discussion-form { display: grid; gap: 9px; margin-bottom: 18px; }
 .discussion-form textarea { width: 100%; resize: vertical; padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--social-surface); color: var(--ink); font: 0.95rem "DM Sans", sans-serif; }
 .discussion-form > button { justify-self: start; }
@@ -4758,6 +4823,21 @@ button:hover > .action-edit-icon {
 .reply-context button, .comment-actions button { margin-left: 8px; padding: 0; border: 0; background: transparent; color: var(--muted); text-decoration: underline; cursor: pointer; }
 .discussion-comments { display: grid; gap: 8px; }
 .discussion-comment { padding: 14px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--social-surface); }
+.discussion-comment-replies { display: grid; gap: 8px; margin: 12px 0 0 14px; padding-left: 14px; border-left: 2px solid var(--line); }
+.discussion-reply-form { display: grid; gap: 8px; margin-top: 12px; padding: 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--social-soft); }
+.discussion-reply-form textarea { width: 100%; resize: vertical; padding: 10px 11px; border: 1px solid var(--line); border-radius: 5px; background: var(--social-surface); color: var(--ink); font: 0.92rem "DM Sans", sans-serif; }
+.discussion-reply-form > button { justify-self: start; }
+.entity-history { margin: 22px 0 30px; }
+.entity-history-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--ink); font: 600 0.86rem "DM Sans", sans-serif; cursor: pointer; }
+.entity-history-toggle:hover { background: var(--social-soft); }
+.entity-history-toggle > svg:last-child { margin-left: 4px; transition: transform .15s ease; }
+.entity-history-toggle > svg:last-child.is-open { transform: rotate(180deg); }
+.entity-history-content { margin-top: 12px; }
+.entity-history-list { display: grid; gap: 7px; }
+.entity-history-entry { display: flex; align-items: flex-start; gap: 9px; color: var(--muted); }
+.entity-history-entry > svg { flex: none; margin-top: 3px; }
+.entity-history-entry p { margin: 0; color: var(--ink); line-height: 1.5; }
+.entity-history-entry time { display: block; margin-top: 3px; color: var(--muted); font-size: .78rem; }
 .comment-meta { display: flex; gap: 10px; align-items: baseline; }
 .comment-meta time { color: var(--muted); font-size: 0.78rem; }
 .discussion-comment > p { margin: 8px 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -4779,6 +4859,10 @@ button:hover > .action-edit-icon {
 :root[data-theme="dark"] .message-thread,
 :root[data-theme="dark"] .discussion-comment,
 :root[data-theme="dark"] .discussion-form textarea { background: var(--social-surface); color: var(--ink); }
+
+@media (max-width: 600px) {
+  .discussion-comment-replies { margin-left: 7px; padding-left: 8px; }
+}
 @media (max-width: 700px) {
   .messages-layout, .profile-follow-lists { grid-template-columns: 1fr; }
   .messages-contacts { max-height: 220px; }

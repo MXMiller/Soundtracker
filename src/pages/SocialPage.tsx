@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
-import { Bell, MessageCircle, Send, Users } from "lucide-react";
-import type { Soundtrack } from "../types";
+import { useEffect, useState } from "react";
+import { Bell, Check, Flag, MessageCircle, Plus, Search, Send, Users, X } from "lucide-react";
+import type { Soundtrack, SoundtrackEntity, SoundtrackSection } from "../types";
 import type { UserProfile } from "../types/supabase";
 import { supabase } from "../lib/supabase";
-import { SoundtrackCard } from "../components/EntityCards";
+import { activityAction, activityChangeSummary, activityItemName, activityItemType, activityItemWasDeleted } from "../components/SoundtrackActivity";
 
 export type SocialPageKind = "following" | "notifications" | "messages" | "moderation";
-type Notice = { id: string; actor_id: string | null; notification_type: string; soundtrack_id: string | null; created_at: string; read_at: string | null };
+type Notice = { id: string; actor_id: string | null; notification_type: string; soundtrack_id: string | null; metadata?: Record<string, unknown>; created_at: string; read_at: string | null };
 type Message = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string; read_at: string | null };
 type Report = { id: string; reporter_id: string; target_type: string; target_id: string; reason: string; details: string; status: string; created_at: string };
-type Activity = { id: string; actor_id: string | null; soundtrack_id: string; activity_type: string; created_at: string };
+type Activity = { id: string; actor_id: string | null; soundtrack_id: string; activity_type: string; metadata: Record<string, string> | null; created_at: string };
+const FEED_ACTIVITY_TYPES = ["soundtrack_published", "soundtrack_updated", "entity_added", "entity_deleted"];
 
 export default function SocialPage({
-  kind, userId, profiles, followedIds, soundtracks, favoriteIds, onFavorite, initialContactId, isModerator = false, onOpenSoundtrack, onOpenProfile, onReport,
+  kind, userId, profiles, followedIds, soundtracks, favoriteIds, initialContactId, isModerator = false, onOpenSoundtrack, onOpenEntity, onOpenProfile, onReport, onRespondFollowRequest, onNotify,
 }: {
   kind: SocialPageKind;
   userId: string;
@@ -20,12 +21,14 @@ export default function SocialPage({
   followedIds: string[];
   soundtracks: Soundtrack[];
   favoriteIds: string[];
-  onFavorite: (soundtrack: Soundtrack) => void;
   onReport: (targetType: "user" | "soundtrack" | "comment" | "message", targetId: string) => void;
   initialContactId?: string;
   isModerator?: boolean;
-  onOpenSoundtrack: (soundtrack: Soundtrack) => void;
+  onOpenSoundtrack: (soundtrack: Soundtrack, section?: SoundtrackSection) => void;
+  onOpenEntity: (soundtrack: Soundtrack, entity: SoundtrackEntity) => void;
+  onNotify: (message: string) => void;
   onOpenProfile: (userId: string) => void;
+  onRespondFollowRequest: (actorId: string, accept: boolean) => void;
 }) {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -36,23 +39,32 @@ export default function SocialPage({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
-  const followedProfiles = profiles.filter((profile) => followedIds.includes(profile.id));
-  const feed = useMemo(() => soundtracks.filter((item) => followedIds.includes(item.ownerId) && item.visibility !== "private")
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [followedIds, soundtracks]);
-  const followedActivity = activities.filter((activity) => activity.actor_id && followedIds.includes(activity.actor_id));
-  const contacts = profiles.filter((profile) => profile.id !== userId && !followedIds.includes(profile.id))
-    .filter((profile) => profile.username.toLowerCase().includes(search.toLowerCase()));
+  const [searchOpen, setSearchOpen] = useState(false);
+  const followedActivity = activities.filter((activity) =>
+    ((activity.actor_id && followedIds.includes(activity.actor_id)) || favoriteIds.includes(activity.soundtrack_id))
+      && FEED_ACTIVITY_TYPES.includes(activity.activity_type),
+  ).filter((activity) => soundtracks.some((soundtrack) => soundtrack.id === activity.soundtrack_id));
+  const conversationIds = [...new Set(messages.flatMap((message) => [message.sender_id, message.recipient_id]).filter((id) => id !== userId))];
+  const conversations = conversationIds.map((id) => profiles.find((profile) => profile.id === id)).filter((profile): profile is UserProfile => Boolean(profile));
+  const searchResults = search.trim().length >= 2
+    ? profiles.filter((profile) => profile.id !== userId && profile.username.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 20)
+    : [];
 
   useEffect(() => { window.scrollTo(0, 0); }, [kind]);
 
   useEffect(() => {
     if (kind === "following") {
-      void supabase.from("soundtracker_activity").select("id, actor_id, soundtrack_id, activity_type, created_at")
-        .order("created_at", { ascending: false }).limit(100)
-        .then(({ data }) => setActivities((data || []) as Activity[]));
+      if (!followedIds.length && !favoriteIds.length) {
+        setActivities([]);
+      } else {
+        void supabase.from("soundtracker_activity").select("id, actor_id, soundtrack_id, activity_type, metadata, created_at")
+          .in("activity_type", FEED_ACTIVITY_TYPES)
+          .order("created_at", { ascending: false }).limit(500)
+          .then(({ data }) => setActivities((data || []) as Activity[]));
+      }
     }
     if (kind === "notifications") {
-      void supabase.from("soundtracker_notifications").select("id, actor_id, notification_type, soundtrack_id, created_at, read_at")
+      void supabase.from("soundtracker_notifications").select("id, actor_id, notification_type, soundtrack_id, metadata, created_at, read_at")
         .order("created_at", { ascending: false }).limit(100).then(({ data, error: queryError }) => {
           if (queryError) setError(queryError.message);
           setNotices((data || []) as Notice[]);
@@ -70,8 +82,7 @@ export default function SocialPage({
             void supabase.from("soundtracker_direct_messages").update({ read_at: readAt }).in("id", unreadIncoming);
             setMessages(rows.map((row) => unreadIncoming.includes(row.id) ? { ...row, read_at: readAt } : row));
           }
-          const firstContact = rows.find((row) => row.sender_id !== userId)?.sender_id || rows.find((row) => row.recipient_id !== userId)?.recipient_id;
-          setSelectedUserId(initialContactId || firstContact || "");
+          setSelectedUserId(initialContactId || "");
         });
     }
     if (kind === "moderation" && isModerator) {
@@ -81,7 +92,11 @@ export default function SocialPage({
           setReports((data || []) as Report[]);
         });
     }
-  }, [kind, userId, initialContactId, isModerator]);
+  }, [kind, userId, initialContactId, isModerator, followedIds.join(","), favoriteIds.join(",")]);
+
+  useEffect(() => {
+    if (kind === "messages") setSelectedUserId(initialContactId || "");
+  }, [kind, initialContactId]);
 
   useEffect(() => {
     if (kind !== "notifications") return;
@@ -117,30 +132,39 @@ export default function SocialPage({
   }
 
   const title = kind === "following" ? "Following" : kind === "notifications" ? "Notifications" : kind === "messages" ? "Messages" : "Moderation";
-  const icon = kind === "following" ? <Users size={19} /> : kind === "notifications" ? <Bell size={19} /> : kind === "messages" ? <MessageCircle size={19} /> : <Bell size={19} />;
+  const icon = kind === "following" ? <Users size={19} /> : kind === "notifications" ? <Bell size={19} /> : kind === "messages" ? <MessageCircle size={19} /> : <Flag size={19} />;
   return <div className="content library-page social-page">
-    <div className="welcome-row"><div><h1>{title}</h1><p>{kind === "following" ? "New public soundtracks from people you follow." : kind === "notifications" ? "Follows, comments, soundtrack shares, and messages." : "Private conversations with other Soundtracker users."}</p></div></div>
-    {kind === "following" && <>
-      <div className="section-toolbar"><div className="list-title"><h2>People you follow</h2></div><span>{followedProfiles.length} people</span></div>
-      {followedProfiles.length ? <div className="social-people">{followedProfiles.map((profile) => <button key={profile.id} className="social-person" onClick={() => onOpenProfile(profile.id)}><span className="social-avatar">{profile.username.slice(0, 2).toUpperCase()}</span><span><strong>{profile.username}</strong><small>View profile</small></span></button>)}</div> : <p className="social-empty">Follow creators from their profiles to see their updates here.</p>}
-      {!!followedActivity.length && <><div className="section-toolbar"><div className="list-title"><h2>Recent activity</h2></div></div><div className="social-list">{followedActivity.map((activity) => {
+    <div className="welcome-row"><div><h1>{title}</h1><p>{kind === "following" ? "Updates from people and soundtracks you follow." : kind === "notifications" ? "Follows, comments, soundtrack shares, and messages." : kind === "moderation" ? "Review reports about users, soundtracks, comments, and messages." : "Private conversations with other Soundtracker users."}</p></div></div>
+    {kind === "following" && <section className="following-feed-section">
+      <div className="section-toolbar"><div className="list-title"><h2>Following feed</h2></div><span>{followedActivity.length} updates</span></div>
+      {followedActivity.length ? <div className="social-list">{followedActivity.map((activity) => {
         const soundtrack = soundtracks.find((item) => item.id === activity.soundtrack_id);
         if (!soundtrack) return null;
         const actor = profiles.find((profile) => profile.id === activity.actor_id)?.username || soundtrack.ownerName;
-        return <div className="social-notice" key={activity.id}><Users size={17}/><div><button onClick={() => activity.actor_id && onOpenProfile(activity.actor_id)}>{actor}</button> {activity.activity_type === "soundtrack_published" ? "published" : "updated"} <button className="social-notice-target" onClick={() => onOpenSoundtrack(soundtrack)}>{soundtrack.name}</button><small>{new Date(activity.created_at).toLocaleString()}</small></div></div>;
-      })}</div></>}
-      <div className="section-toolbar"><div className="list-title"><h2>Recent soundtracks</h2></div></div>
-      {feed.length ? <div className="library-grid">{feed.map((item) => <SoundtrackCard key={item.id} item={item} isMine={false} isFavorite={favoriteIds.includes(item.id)} onOpen={() => onOpenSoundtrack(item)} onFavorite={() => onFavorite(item)} onOpenProfile={onOpenProfile} />)}</div> : <p className="social-empty">When people you follow publish public or open soundtracks, they’ll appear here.</p>}
-    </>}
+        const itemType = activityItemType(activity);
+        const itemName = activityItemName(activity, soundtrack.name);
+        const fallbackSection: SoundtrackSection = itemType === "leitmotif" ? "motifs" : itemType === "track" ? "tracks" : itemType === "soundtrack" ? "tracks" : "story";
+        const entity = itemType === "soundtrack" ? null : [...soundtrack.storyItems, ...soundtrack.leitmotifs, ...soundtrack.tracks].find((item) =>
+          activity.metadata?.entity_id ? item.id === activity.metadata.entity_id : item.name === activity.metadata?.entity_name,
+        );
+        const itemLabel = <button className="social-notice-target inline" onClick={() => {
+          if (activityItemWasDeleted(activity, activities) || (itemType !== "soundtrack" && !entity)) onNotify("That item was deleted.");
+          else if (entity) onOpenEntity(soundtrack, entity);
+          else onOpenSoundtrack(soundtrack, fallbackSection);
+        }}>{itemName}</button>;
+        return <div className="social-notice" key={activity.id}><Users size={17}/><div><button onClick={() => activity.actor_id && onOpenProfile(activity.actor_id)}>{actor}</button> {activityAction(activity.activity_type)} the {itemType} {itemLabel}{activityChangeSummary(activity)}<small>{new Date(activity.created_at).toLocaleString()}</small></div></div>;
+      })}</div> : <p className="social-empty">Updates from people you follow and soundtracks you’ve favorited will appear here.</p>}
+    </section>}
     {kind === "notifications" && <div className="social-list">{notices.length ? notices.map((notice) => {
       const actor = profiles.find((profile) => profile.id === notice.actor_id)?.username || "A Soundtracker user";
       const soundtrack = soundtracks.find((item) => item.id === notice.soundtrack_id);
-      const message = notice.notification_type === "follow" ? "started following you" : notice.notification_type === "comment" ? `commented on ${soundtrack?.name || "your soundtrack"}` : notice.notification_type === "mention" ? `mentioned you in ${soundtrack?.name || "a soundtrack"}` : notice.notification_type === "share" ? `shared ${soundtrack?.name || "a soundtrack"} with you` : "sent you a message";
-      return <div className="social-notice" key={notice.id}>{icon}<div><button onClick={() => notice.actor_id && onOpenProfile(notice.actor_id)}>{actor}</button> {message}{soundtrack && <button className="social-notice-target" onClick={() => onOpenSoundtrack(soundtrack)}>Open soundtrack</button>}<small>{new Date(notice.created_at).toLocaleString()}</small></div></div>;
+      const message = notice.notification_type === "follow" ? "started following you" : notice.notification_type === "follow_request" ? "requested to follow you" : notice.notification_type === "follow_accepted" ? "accepted your follow request" : notice.notification_type === "follow_request_closed" ? "follow request was declined" : notice.notification_type === "comment" ? `commented on ${soundtrack?.name || "your soundtrack"}` : notice.notification_type === "mention" ? `mentioned you in ${soundtrack?.name || "a soundtrack"}` : notice.notification_type === "share" ? `shared ${soundtrack?.name || "a soundtrack"} with you` : "sent you a message";
+      const canRespond = notice.notification_type === "follow_request" && notice.actor_id;
+      return <div className="social-notice" key={notice.id}>{icon}<div><button onClick={() => notice.actor_id && onOpenProfile(notice.actor_id)}>{actor}</button> {message}{soundtrack && <button className="social-notice-target" onClick={() => onOpenSoundtrack(soundtrack)}>Open soundtrack</button>}{canRespond && <div className="follow-request-actions"><button className="button button-primary" onClick={() => { onRespondFollowRequest(notice.actor_id!, true); setNotices((all) => all.map((row) => row.id === notice.id ? { ...row, notification_type: "follow_accepted" } : row)); }}><Check size={14}/> Accept</button><button className="button button-outline" onClick={() => { onRespondFollowRequest(notice.actor_id!, false); setNotices((all) => all.map((row) => row.id === notice.id ? { ...row, notification_type: "follow_request_closed" } : row)); }}><X size={14}/> Decline</button></div>}<small>{new Date(notice.created_at).toLocaleString()}</small></div></div>;
     }) : <p className="social-empty">You’re all caught up. Notifications will appear here.</p>}</div>}
     {kind === "messages" && <div className="messages-layout">
-      <aside className="messages-contacts"><label className="field"><span>Find a person</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search profiles" /></label>{contacts.map((profile) => <button key={profile.id} className={selectedUserId === profile.id ? "selected" : ""} onClick={() => setSelectedUserId(profile.id)}><span className="social-avatar">{profile.username.slice(0, 2).toUpperCase()}</span>{profile.username}</button>)}{followedProfiles.map((profile) => <button key={`following-${profile.id}`} className={selectedUserId === profile.id ? "selected" : ""} onClick={() => setSelectedUserId(profile.id)}><span className="social-avatar">{profile.username.slice(0, 2).toUpperCase()}</span>{profile.username}</button>)}</aside>
-      <section className="message-thread"><h2>{profiles.find((profile) => profile.id === selectedUserId)?.username || "Choose someone"}</h2><div className="message-list">{messages.filter((message) => message.sender_id === selectedUserId || message.recipient_id === selectedUserId).map((message) => <p className={message.sender_id === userId ? "mine" : ""} key={message.id}>{message.body}<small>{new Date(message.created_at).toLocaleString()}</small>{message.sender_id !== userId && <button className="message-report" onClick={() => onReport("message", message.id)}>Report</button>}</p>)}</div><form onSubmit={sendMessage}><input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder="Write a message" disabled={!selectedUserId} /><button className="button button-primary" disabled={busy || !draft.trim() || !selectedUserId}><Send size={15} /> Send</button></form></section>
+      <aside className="messages-contacts"><button className="button button-outline start-conversation-button" onClick={() => { setSearchOpen((open) => !open); setSearch(""); }}><Plus size={15}/>{searchOpen ? "Close search" : "Start a conversation"}</button>{searchOpen && <div className="message-user-search"><label className="field"><span>Search for a user</span><div className="search-input-wrap"><Search size={15}/><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Enter a username" /></div></label>{search.trim().length >= 2 ? searchResults.length ? searchResults.map((profile) => <button key={profile.id} className="message-search-result" onClick={() => { setSelectedUserId(profile.id); setSearchOpen(false); setSearch(""); }}><span className="social-avatar">{profile.username.slice(0, 2).toUpperCase()}</span>{profile.username}</button>) : <p className="social-empty">No users match that search.</p> : <p className="social-empty"></p>}</div>}<div className="message-conversation-list">{conversations.map((profile) => <button key={profile.id} className={selectedUserId === profile.id ? "selected" : ""} onClick={() => setSelectedUserId(profile.id)}><span className="social-avatar">{profile.username.slice(0, 2).toUpperCase()}</span>{profile.username}</button>)}</div></aside>
+      <section className="message-thread">{selectedUserId ? <><h2>{profiles.find((profile) => profile.id === selectedUserId)?.username || "Conversation"}</h2><div className="message-list">{messages.filter((message) => message.sender_id === selectedUserId || message.recipient_id === selectedUserId).map((message) => <p className={message.sender_id === userId ? "mine" : ""} key={message.id}>{message.body}<small>{new Date(message.created_at).toLocaleString()}</small>{message.sender_id !== userId && <button className="message-report" onClick={() => onReport("message", message.id)}>Report</button>}</p>)}</div><form onSubmit={sendMessage}><input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder="Write a message" /><button className="button button-primary" disabled={busy || !draft.trim()}><Send size={15} /> Send</button></form></> : <div className="messages-empty-state"><MessageCircle size={28}/><h2>{conversations.length ? "Choose a conversation" : "No conversations yet"}</h2><p>{conversations.length ? "Select a conversation or start a new one." : "Start a conversation by searching for a Soundtracker user."}</p><button className="button button-primary" onClick={() => { setSearchOpen(true); setSearch(""); }}><Plus size={15}/> Start a conversation</button></div>}</section>
     </div>}
     {kind === "moderation" && (isModerator ? <div className="moderation-queue">{reports.length ? reports.map((report) => <article className="moderation-report" key={report.id}>
       <div className="moderation-report-heading"><strong>{report.target_type} report</strong><span>{report.status}</span><small>{new Date(report.created_at).toLocaleString()}</small></div>

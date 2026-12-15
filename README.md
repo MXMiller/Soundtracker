@@ -13,8 +13,10 @@ Web app URL: [soundtracker.maxmiller.workers.dev](https://soundtracker.maxmiller
 - Change or reset your password through an email link.
 - Delete your account from your profile settings after entering its email address and password again.
 - Share soundtracks with specific users using view or edit access.
-- Follow creators, browse their public and open soundtracks in a Following feed, and see follower/following lists on profiles.
-- Send private messages to other signed-in users. Blocks prevent new messages and hide blocked creators from discovery.
+- Follow creators, browse their public and open soundtracks in a Following feed, and manage follower/following lists from Profile settings.
+- View soundtrack contributions on their own page and see an individual story item, leitmotif, or track’s history from its detail page, with entries such as “Max added a character Jeff” or “Max edited a leitmotif Jeff’s Theme.”
+- Set a profile to public or private. Public profiles accept follows and messages from any signed-in user; private profiles require approval for follow requests and limit messages to accepted followers.
+- Send private messages to other signed-in users. Messages opens to existing conversations, and a user search starts only when requested. Blocks prevent new messages and hide blocked creators from discovery.
 - Receive notifications for follows, soundtrack shares, comments, replies, mentions, and messages.
 
 ### Community and discovery
@@ -42,8 +44,8 @@ Soundtrack, story item, leitmotif, and track names can have custom colors. Users
 ### Visibility and sharing
 
 - **Open:** Anyone can view the soundtrack. Signed-in users can edit it; only its owner can delete it.
-- **Public:** Anyone can view it. Only its owner and users with edit access can edit it; only its owner can delete it.
-- **Private:** Only its owner and specifically invited users can view it. Invited users can have view or edit access; only the owner can delete it.
+- **Public:** Anyone can view it. The owner can assign named users the Viewer, Commenter, or Editor role; only its owner can delete it.
+- **Private:** Only its owner and specifically invited users can view it. Invited users can be assigned the Viewer, Commenter, or Editor role; only the owner can delete it.
 
 ### Import, export, and offline use
 
@@ -85,7 +87,7 @@ Do not put Supabase service-role keys, secret keys, or management tokens in `VIT
 
 The deployed website uses Supabase Auth and PostgreSQL. The browser stores each complete soundtrack as JSONB in `soundtracker_soundtrack_documents`; supporting tables store sharing permissions (`soundtracker_document_access`), favorites (`soundtracker_favorites`), and each user's library order (`soundtracker_user_library_order`). Social features add separate tables for follows, blocks, comments, notifications, activity, direct messages, and content reports. The `soundtracker_popular_soundtracks` view exposes aggregate favorite counts for discovery without exposing who favorited a soundtrack. Profile data is stored separately, and the `public_profiles` view exposes profile details without exposing email addresses. Row Level Security controls access to these tables.
 
-To add the social features to an existing Supabase project, run [`supabase/migrations/20261214180000_add_social_features.sql`](supabase/migrations/20261214180000_add_social_features.sql) in the Supabase SQL Editor. The migration adds the social tables, policies, notification triggers, activity tracking, and comment/message rate limits. To enable the in-app Moderation page for an administrator, add their Supabase Auth user ID to `soundtracker_moderators` from the SQL Editor:
+For a new Supabase setup, run [`supabase/migrations/20261214180000_add_social_features.sql`](supabase/migrations/20261214180000_add_social_features.sql), [`supabase/migrations/20261214190000_profile_privacy_and_follow_requests.sql`](supabase/migrations/20261214190000_profile_privacy_and_follow_requests.sql), [`supabase/migrations/20261214200000_detailed_soundtrack_activity.sql`](supabase/migrations/20261214200000_detailed_soundtrack_activity.sql), and [`supabase/migrations/20261214210000_entity_activity_ids.sql`](supabase/migrations/20261214210000_entity_activity_ids.sql) in order in the Supabase SQL Editor. If the first three migrations are already installed, run only the entity-activity migration. These migrations add the social tables, public/private profile rules, follow requests, notification triggers, item-level activity history, and comment/message rate limits. To enable the in-app Moderation page for an administrator, add their Supabase Auth user ID to `soundtracker_moderators` from the SQL Editor:
 
 ```sql
 insert into public.soundtracker_moderators (user_id)

@@ -31,6 +31,7 @@ interface SoundtrackPageProps {
   section: SoundtrackSection;
   canEdit: boolean;
   canDelete: boolean;
+  canManageAccess: boolean;
   isFavorite: boolean;
   onBack: () => void;
   backLabel: string;
@@ -60,6 +61,7 @@ interface SoundtrackPageProps {
   signedIn: boolean;
   profiles: UserProfile[];
   onSignIn: () => void;
+  onNotify: (message: string) => void;
   onReport: (targetType: "user" | "soundtrack" | "comment", targetId: string) => void;
 }
 
@@ -92,6 +94,12 @@ const sectionHeading: Record<
     description: "Arrange the soundtrack's items and map how they connect.",
     addLabel: "item",
   },
+  activity: {
+    eyebrow: "SOUNDTRACK HISTORY",
+    title: "Recent contributions",
+    description: "See who added or changed items in this soundtrack.",
+    addLabel: "item",
+  },
 };
 
 export default function SoundtrackPage({
@@ -100,6 +108,7 @@ export default function SoundtrackPage({
   section,
   canEdit,
   canDelete,
+  canManageAccess,
   isFavorite,
   onBack,
   backLabel,
@@ -129,6 +138,7 @@ export default function SoundtrackPage({
   signedIn,
   profiles,
   onSignIn,
+  onNotify,
   onReport,
 }: SoundtrackPageProps) {
   const [trackSearches, setTrackSearches] = useState<Record<string, string>>({});
@@ -213,7 +223,7 @@ export default function SoundtrackPage({
           <button className="icon-button" aria-label="Export Markdown" title="Export Markdown" onClick={() => exportMarkdown(soundtrack)}>
             <FileDown size={16} />
           </button>
-          {canEdit && !offlineMode && (
+          {canManageAccess && !offlineMode && (
             <button
               className="icon-button"
               aria-label="Share access"
@@ -235,10 +245,9 @@ export default function SoundtrackPage({
         <strong>People with access</strong>
         <button onClick={() => onOpenProfile(soundtrack.ownerId)}>{soundtrack.ownerName} <small>Owner</small></button>
         {Object.entries(soundtrack.collaborators).map(([userId, permission]) => <button key={userId} onClick={() => onOpenProfile(userId)}>
-          {profiles.find((profile) => profile.id === userId)?.username || "Collaborator"}<small>{permission === "edit" ? "Can edit" : "Can view"}</small>
+          {profiles.find((profile) => profile.id === userId)?.username || "Collaborator"}<small>{permission === "edit" ? "Editor" : permission === "comment" ? "Commenter" : "Viewer"}</small>
         </button>)}
       </section>}
-      <SoundtrackActivity soundtrackId={soundtrack.id} profiles={profiles} signedIn={signedIn && !offlineMode}/>
 
       <div className="workspace-tabs">
         <button
@@ -265,6 +274,12 @@ export default function SoundtrackPage({
         >
           <Workflow size={16} /> Whiteboard
         </button>
+        <button
+          className={section === "activity" ? "active" : ""}
+          onClick={() => onChangeSection("activity")}
+        >
+          <Clock3 size={16} /> Recent contributions
+        </button>
       </div>
 
       {section !== "tracks" && <div className="section-heading">
@@ -273,7 +288,7 @@ export default function SoundtrackPage({
           <h2>{heading.title}</h2>
           <p>{heading.description}</p>
         </div>
-        {canEdit && section !== "board" && (
+        {canEdit && section !== "board" && section !== "activity" && (
           <button
             className="button button-primary"
             onClick={() => onAddEntity(section)}
@@ -283,7 +298,17 @@ export default function SoundtrackPage({
         )}
       </div>}
 
-      {section === "board" ? (
+      {section === "activity" ? (
+        <SoundtrackActivity
+          soundtrack={soundtrack}
+          profiles={profiles}
+          signedIn={signedIn && !offlineMode}
+          offlineMode={offlineMode}
+          onOpenEntity={onOpenEntity}
+          onChangeSection={onChangeSection}
+          onNotify={onNotify}
+        />
+      ) : section === "board" ? (
         <WhiteboardPage
           soundtrack={soundtrack}
           canEdit={canEdit}
@@ -339,7 +364,7 @@ export default function SoundtrackPage({
         )}
       </section>}
 
-      <SoundtrackDiscussion
+      {section !== "activity" && <SoundtrackDiscussion
         soundtrackId={soundtrack.id}
         soundtrackName={soundtrack.name}
         ownerId={soundtrack.ownerId}
@@ -349,10 +374,11 @@ export default function SoundtrackPage({
         profiles={profiles}
         offlineMode={offlineMode}
         commentsEnabled={soundtrack.commentsEnabled !== false}
+        canCommentByPermission={soundtrack.collaborators[currentUserId] === "comment" || soundtrack.collaborators[currentUserId] === "edit"}
         onSignIn={onSignIn}
         onOpenProfile={onOpenProfile}
         onReport={(id) => onReport("comment", id)}
-      />
+      />}
 
       <footer className="page-footer">
         Soundtracker

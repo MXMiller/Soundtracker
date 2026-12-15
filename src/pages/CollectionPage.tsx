@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
-  Bookmark,
   FileUp,
+  Heart,
   Music2,
   Plus,
   Search,
@@ -91,6 +91,8 @@ export function CollectionPage({
   );
   const displaySoundtracks = useMemo(() => {
     if (page !== "explore") return visibleSoundtracks;
+    const hasExploreSearch = Boolean(query.trim() || tagFilter.trim() || genreFilter.trim() || mediumFilter.trim() || moodFilter.trim());
+    if (!hasExploreSearch) return [];
     return visibleSoundtracks.filter((item) =>
       (visibilityFilter === "all" || item.visibility === visibilityFilter) &&
       (projectStatusFilter === "all" || (item.projectStatus || "in-progress") === projectStatusFilter) &&
@@ -101,7 +103,7 @@ export function CollectionPage({
     ).sort((first, second) => exploreSort === "popular"
       ? (popularCounts[second.id] || 0) - (popularCounts[first.id] || 0) || second.updatedAt.localeCompare(first.updatedAt)
       : second.updatedAt.localeCompare(first.updatedAt));
-  }, [exploreSort, genreFilter, mediumFilter, moodFilter, page, popularCounts, projectStatusFilter, tagFilter, visibilityFilter, visibleSoundtracks]);
+  }, [exploreSort, genreFilter, mediumFilter, moodFilter, page, popularCounts, projectStatusFilter, query, tagFilter, visibilityFilter, visibleSoundtracks]);
 
   function dropSoundtrack(event: React.DragEvent<HTMLElement>, targetId: string, position: "before" | "after") {
     event.preventDefault();
@@ -148,7 +150,7 @@ export function CollectionPage({
           </div>
           <div>
             <span className="stat-icon lavender">
-              <Bookmark size={17} />
+              <Heart size={17} />
             </span>
             <div>
               <strong>{favoriteIds.length}</strong>
@@ -231,14 +233,18 @@ export function CollectionPage({
             <Search size={21} />
           </div>
           <h3>
-            {query
+            {page === "explore" && !query.trim() && !tagFilter.trim() && !genreFilter.trim() && !mediumFilter.trim() && !moodFilter.trim()
+              ? "Search to explore soundtracks"
+              : query
               ? "Nothing matched your search"
               : page === "favorites"
                 ? "No favorites just yet"
                 : "Nothing here yet"}
           </h3>
           <p>
-            {query
+            {page === "explore" && !query.trim() && !tagFilter.trim() && !genreFilter.trim() && !mediumFilter.trim() && !moodFilter.trim()
+              ? "Search by soundtrack name, creator, genre, medium, mood, or tag to see matching soundtracks."
+              : query
               ? "Try a different title or composer."
               : page === "explore"
                 ? "Public and open soundtracks from the community will appear here."

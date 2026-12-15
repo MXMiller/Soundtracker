@@ -66,6 +66,7 @@ export interface AppPageRouterProps {
   signedIn: boolean;
   profiles: UserProfile[];
   onSignIn: () => void;
+  onNotify: (message: string) => void;
   onReport: (targetType: "user" | "soundtrack" | "comment", targetId: string) => void;
   onOpenProfile: (userId: string) => void;
   onReorderTracks: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
@@ -121,6 +122,14 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       onEdit: () => props.onEditEntity(props.section, props.detail!),
       onDelete: () => props.onDeleteEntity(props.section, props.detail!.id),
       onNavigate: props.onNavigateEntity,
+      profiles: props.profiles,
+      userId: props.currentUserId,
+      signedIn: props.signedIn,
+      offlineMode: props.offlineMode,
+      onSignIn: props.onSignIn,
+      onNotify: props.onNotify,
+      onOpenProfile: props.onOpenProfile,
+      onReport: (targetId: string) => props.onReport("comment", targetId),
     };
     if ("type" in props.detail) {
       return (
@@ -151,6 +160,7 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       section={props.section}
       canEdit={canEdit}
       canDelete={props.canDelete(soundtrack)}
+      canManageAccess={soundtrack.ownerId === props.currentUserId}
       isFavorite={props.favoriteIds.includes(soundtrack.id)}
       onBack={props.onBackToList}
       backLabel={props.page === "explore" ? "explore" : "library"}
@@ -173,6 +183,7 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       signedIn={props.signedIn}
       profiles={props.profiles}
       onSignIn={props.onSignIn}
+      onNotify={props.onNotify}
       onReport={props.onReport}
       onReorderTracks={props.onReorderTracks}
       onReorderChronologicalTracks={props.onReorderChronologicalTracks}

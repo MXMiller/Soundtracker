@@ -1,7 +1,7 @@
 export type Visibility = 'open' | 'public' | 'private'
 export type StoryType = 'Character' | 'Setting' | 'Theme' | 'Other'
 export type ViewPage = 'library' | 'explore' | 'favorites' | 'shared'
-export type SoundtrackSection = 'story' | 'motifs' | 'tracks' | 'board'
+export type SoundtrackSection = 'story' | 'motifs' | 'tracks' | 'board' | 'activity'
 export type ModalType = 'soundtrack' | 'story' | 'motif' | 'track' | 'import' | 'share' | null
 export type BoardNodeKind = 'story' | 'motif' | 'track'
 export type BoardPositions = Record<string, { x: number; y: number }>
@@ -101,7 +101,7 @@ export interface Soundtrack {
   visibility: Visibility
   createdAt: string
   updatedAt: string
-  collaborators: Record<string, 'view' | 'edit'>
+  collaborators: Record<string, 'view' | 'comment' | 'edit'>
   storyItems: StoryItem[]
   leitmotifs: Leitmotif[]
   tracks: Track[]

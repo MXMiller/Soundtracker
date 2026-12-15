@@ -1,5 +1,6 @@
 import { EntityDetailContent } from "./EntityDetailContent";
 import type { Soundtrack, SoundtrackEntity, Track } from "../types";
+import type { UserProfile } from "../types/supabase";
 
 export interface TrackPageProps {
   item: Track;
@@ -14,6 +15,14 @@ export interface TrackPageProps {
   canNavigateTracks: boolean;
   trackOrderMode: "albums" | "chronological";
   onStepTrack: (direction: -1 | 1) => void;
+  profiles: UserProfile[];
+  userId: string;
+  signedIn: boolean;
+  offlineMode: boolean;
+  onSignIn: () => void;
+  onNotify: (message: string) => void;
+  onOpenProfile: (id: string) => void;
+  onReport: (targetId: string) => void;
 }
 
 export default function TrackPage({

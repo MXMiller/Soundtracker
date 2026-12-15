@@ -13,6 +13,8 @@ import {
 import { useState, type CSSProperties, type ReactNode } from "react";
 import MidiVisualizer from "../components/MidiVisualizer";
 import TrackPlayer, { supportsTrackTimestampSeeking } from "../components/TrackPlayer";
+import EntityHistory from "../components/EntityHistory";
+import SoundtrackDiscussion from "../components/SoundtrackDiscussion";
 import { useLinkArtwork } from "../components/useLinkArtwork";
 import type {
   Soundtrack,
@@ -22,6 +24,7 @@ import type {
   Leitmotif,
   Track,
 } from "../types";
+import type { UserProfile } from "../types/supabase";
 import { InfoBlock, RelatedBlock } from "../components/EntityCards";
 import {
   contrastingInk,
@@ -103,6 +106,14 @@ export function EntityDetailContent({
   canNavigateTracks,
   trackOrderMode,
   onStepTrack,
+  profiles,
+  userId,
+  signedIn,
+  offlineMode,
+  onSignIn,
+  onNotify,
+  onOpenProfile,
+  onReport,
 }: {
   entity: Entity;
   active: Soundtrack;
@@ -118,6 +129,14 @@ export function EntityDetailContent({
   canNavigateTracks?: boolean;
   trackOrderMode?: "albums" | "chronological";
   onStepTrack?: (direction: -1 | 1) => void;
+  profiles: UserProfile[];
+  userId: string;
+  signedIn: boolean;
+  offlineMode: boolean;
+  onSignIn: () => void;
+  onNotify: (message: string) => void;
+  onOpenProfile: (id: string) => void;
+  onReport: (targetId: string) => void;
 }) {
   const [trackSeekRequest, setTrackSeekRequest] = useState<{ seconds: number; id: number }>();
   const seekTrackPlayer = (seconds: number) => {
@@ -502,6 +521,37 @@ export function EntityDetailContent({
           />
         )}
       </div>
+      <EntityHistory
+        key={`${active.id}-${entity.id}`}
+        soundtrackId={active.id}
+        entity={entity}
+        profiles={profiles}
+        signedIn={signedIn}
+        offlineMode={offlineMode}
+        onSignIn={onSignIn}
+        onNavigate={onNavigate}
+        onNotify={onNotify}
+      />
+      <SoundtrackDiscussion
+        soundtrackId={active.id}
+        soundtrackName={active.name}
+        ownerId={active.ownerId}
+        ownerName={active.ownerName}
+        userId={userId}
+        signedIn={signedIn}
+        profiles={profiles}
+        offlineMode={offlineMode}
+        commentsEnabled={active.commentsEnabled !== false}
+        canCommentByPermission={active.collaborators[userId] === "comment" || active.collaborators[userId] === "edit"}
+        target={{
+          id: entity.id,
+          type: "type" in entity ? "story_item" : "storyItemIds" in entity ? "leitmotif" : "track",
+          name: entity.name,
+        }}
+        onSignIn={onSignIn}
+        onOpenProfile={onOpenProfile}
+        onReport={onReport}
+      />
     </div>
   );
 }

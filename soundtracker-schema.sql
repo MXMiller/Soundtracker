@@ -4,7 +4,7 @@
 -- Store uploaded media in Supabase Storage and keep its object path here.
 
 CREATE TYPE soundtrack_visibility AS ENUM ('open', 'public', 'private');
-CREATE TYPE soundtrack_permission AS ENUM ('view', 'edit');
+CREATE TYPE soundtrack_permission AS ENUM ('view', 'comment', 'edit');
 CREATE TYPE story_item_type AS ENUM ('character', 'setting', 'idea', 'other');
 
 CREATE TABLE public.profiles (
@@ -39,8 +39,8 @@ CREATE TABLE public.soundtrack_composers (
     PRIMARY KEY (soundtrack_id, composer_name)
 );
 
--- Open soundtracks are editable by any authenticated user; public soundtracks
--- are view-only. Private soundtrack access is granted explicitly here.
+-- Open soundtracks are editable by any authenticated user. Owners can grant
+-- view, comment, or edit access to specific users on any soundtrack.
 CREATE TABLE public.soundtrack_access (
     soundtrack_id BIGINT NOT NULL REFERENCES public.soundtracks(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, Check, Flag, KeyRound, MessageCircle, Pencil, Save, UserCheck, UserPlus } from "lucide-react";
+import { ArrowLeft, Ban, Check, Flag, KeyRound, MessageCircle, Moon, Pencil, Save, Sun, Trash2, UserCheck, UserPlus, X } from "lucide-react";
 import { SoundtrackCard } from "../components/EntityCards";
 import type { Soundtrack } from "../types";
 import type { UserProfile } from "../types/supabase";
@@ -26,6 +26,11 @@ export default function ProfilePage({
   onToggleBlock,
   onReport,
   onMessage,
+  profileIsPublic,
+  isFollowRequested,
+  isPrivateLocked,
+  darkMode,
+  onToggleDarkMode,
 }: {
   profile: UserProfile;
   email: string;
@@ -36,7 +41,7 @@ export default function ProfilePage({
   onOpenSoundtrack: (soundtrack: Soundtrack) => void;
   onFavorite: (soundtrack: Soundtrack) => void;
   onOpenProfile: (userId: string) => void;
-  onSave: (values: { username: string; description: string; avatarColor: string }) => Promise<void>;
+  onSave: (values: { username: string; description: string; avatarColor: string; profileIsPublic: boolean }) => Promise<void>;
   onRequestPasswordChange: () => Promise<string | null>;
   onDeleteAccount: (email: string, password: string) => Promise<string | null>;
   followerProfiles: UserProfile[];
@@ -47,11 +52,19 @@ export default function ProfilePage({
   onToggleBlock: () => void;
   onReport: () => void;
   onMessage: () => void;
+  profileIsPublic: boolean;
+  isFollowRequested: boolean;
+  isPrivateLocked: boolean;
+  darkMode: boolean;
+  onToggleDarkMode: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
+  const [connectionList, setConnectionList] = useState<"followers" | "following">("followers");
   const [username, setUsername] = useState(profile.username);
   const [description, setDescription] = useState(profile.description || "");
   const [avatarColor, setAvatarColor] = useState(profile.avatar_color || "");
+  const [visibility, setVisibility] = useState(profileIsPublic);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [passwordEmailSent, setPasswordEmailSent] = useState(false);
@@ -78,6 +91,7 @@ export default function ProfilePage({
     setUsername(profile.username);
     setDescription(profile.description || "");
     setAvatarColor(profile.avatar_color || "");
+    setVisibility(profileIsPublic);
     setSaveError("");
     setPasswordEmailSent(false);
     setEditing(false);
@@ -94,7 +108,7 @@ export default function ProfilePage({
     setBusy(true);
     setSaveError("");
     try {
-      await onSave({ username, description, avatarColor });
+      await onSave({ username, description, avatarColor, profileIsPublic: visibility });
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Could not save profile.");
       setBusy(false);
@@ -143,7 +157,20 @@ export default function ProfilePage({
 
   return (
     <div className="content library-page profile-page">
-      {editing && isOwnProfile ? (
+      {connectionsOpen ? (
+        <>
+          <div className="welcome-row profile-welcome-row">
+            <div><button className="button button-ghost profile-back-button" onClick={() => setConnectionsOpen(false)}><ArrowLeft size={16}/> Back to profile</button><h1>{connectionList === "followers" ? "Followers" : "Following"}</h1><p>{connectionList === "followers" ? `People who follow ${isOwnProfile ? "you" : profile.username}.` : `People ${isOwnProfile ? "you follow" : `${profile.username} follows`}.`}</p></div>
+          </div>
+          <div className="profile-connection-tabs" role="tablist" aria-label="Profile connections">
+            <button type="button" role="tab" aria-selected={connectionList === "followers"} className={connectionList === "followers" ? "active" : ""} onClick={() => setConnectionList("followers")}>Followers · {followerProfiles.length}</button>
+            <button type="button" role="tab" aria-selected={connectionList === "following"} className={connectionList === "following" ? "active" : ""} onClick={() => setConnectionList("following")}>Following · {followingProfiles.length}</button>
+          </div>
+          <section className="profile-follow-lists profile-connections-page">
+            <div>{(connectionList === "followers" ? followerProfiles : followingProfiles).length ? (connectionList === "followers" ? followerProfiles : followingProfiles).map((person) => <button key={person.id} onClick={() => onOpenProfile(person.id)}>{person.username}</button>) : <p>{connectionList === "followers" ? "No followers yet." : "Not following anyone yet."}</p>}</div>
+          </section>
+        </>
+      ) : editing && isOwnProfile ? (
         <div className="modal-backdrop profile-editor-backdrop" onClick={cancelEditing}>
           <section
             className="modal profile-editor-card"
@@ -155,14 +182,17 @@ export default function ProfilePage({
             <div className="modal-head">
               <div>
                 <div className="eyebrow muted-eyebrow">SOUNDTRACKER PROFILE</div>
-                <h2 id="profile-editor-title">Edit profile</h2>
+                <h2 id="profile-editor-title">Profile settings</h2>
               </div>
+              <button className="icon-button" type="button" onClick={cancelEditing} aria-label="Close profile settings"><X size={20}/></button>
             </div>
             <form className="modal-form profile-edit-form" onSubmit={save}>
               {!offlineMode && <label className="field"><span>Email</span><input type="email" value={email} readOnly autoComplete="email" /></label>}
               <label className="field"><span>Username</span><input required minLength={3} maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} /></label>
               <label className="field"><span>About</span><textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
               <label className="field"><span>Profile icon color</span><input type="color" value={avatarColor || "#d4c2a1"} onChange={(event) => setAvatarColor(event.target.value)} /></label>
+              <div className="field profile-appearance-field"><span>Appearance</span><div><button type="button" className="button button-outline" onClick={onToggleDarkMode}>{darkMode ? <Sun size={15}/> : <Moon size={15}/>} {darkMode ? "Switch to light mode" : "Switch to dark mode"}</button></div></div>
+              {!offlineMode && <label className="field profile-visibility-field"><span>Profile visibility</span><select value={visibility ? "public" : "private"} onChange={(event) => setVisibility(event.target.value === "public")}><option value="public">Public</option><option value="private">Private</option></select><small>{visibility ? "Anyone can follow you and send you a message." : "Follow requests need your approval. Only accepted followers can message you."}</small></label>}
               {!offlineMode && <div className="field profile-password-field">
                 <span>Password</span>
                 <div className="profile-password-action">
@@ -176,7 +206,7 @@ export default function ProfilePage({
               {saveError && <p className="form-error">{saveError}</p>}
               <div className="modal-footer">
                 <button type="button" className="button button-ghost" onClick={cancelEditing}>Cancel</button>
-                <button className="button button-primary" disabled={busy}><Save size={15} /> Save profile</button>
+                <button className="button button-primary" disabled={busy}><Save size={15} /> Save settings</button>
               </div>
             </form>
             {!offlineMode && <section className="profile-danger-zone profile-editor-danger-zone" aria-labelledby="delete-account-title">
@@ -213,27 +243,24 @@ export default function ProfilePage({
               </div>
             </div>
             {isOwnProfile && <div className="welcome-actions">
-              <button className="button button-outline profile-edit-button" onClick={() => setEditing(true)}><Pencil className="action-edit-icon" size={15} /> Edit profile</button>
+              <button className="button button-outline profile-edit-button" onClick={() => { setVisibility(profileIsPublic); setEditing(true); }}><Pencil className="action-edit-icon" size={15} /> Profile settings</button>
             </div>}
             {!isOwnProfile && <div className="welcome-actions profile-social-actions">
-              <button className="button button-primary" onClick={onToggleFollow}>{isFollowing ? <><UserCheck size={15}/> Following</> : <><UserPlus size={15}/> Follow</>}</button>
-              <button className="button button-outline" onClick={onMessage}><MessageCircle size={15}/> Message</button>
+              <button className="button button-primary" onClick={onToggleFollow}>{isFollowing ? <><UserCheck size={15}/> Following</> : isFollowRequested ? <><UserCheck size={15}/> Requested</> : <><UserPlus size={15}/> Follow</>}</button>
+              <button className="button button-outline" onClick={onMessage} disabled={isPrivateLocked} title={isPrivateLocked ? "Follow this private profile to send a message" : undefined}><MessageCircle size={15}/> {isPrivateLocked ? "Follow to message" : "Message"}</button>
               <button className="button button-outline" onClick={onToggleBlock}><Ban size={15}/>{isBlocked ? "Unblock" : "Block"}</button>
               <button className="icon-button" aria-label="Report profile" title="Report profile" onClick={onReport}><Flag size={17}/></button>
             </div>}
           </div>
-          <section className="profile-about-section">
+          {!isPrivateLocked && <section className="profile-about-section">
             <h2>About</h2>
             <p>{profile.description || "No profile description yet."}</p>
-          </section>
-          <section className="profile-social-counts">
-            <div><strong>{followerProfiles.length}</strong><span>Followers</span></div>
-            <div><strong>{followingProfiles.length}</strong><span>Following</span></div>
-          </section>
-          <section className="profile-follow-lists">
-            <div><h2>Followers</h2>{followerProfiles.length ? followerProfiles.map((person) => <button key={person.id} onClick={() => onOpenProfile(person.id)}>{person.username}</button>) : <p>No followers yet.</p>}</div>
-            <div><h2>Following</h2>{followingProfiles.length ? followingProfiles.map((person) => <button key={person.id} onClick={() => onOpenProfile(person.id)}>{person.username}</button>) : <p>Not following anyone yet.</p>}</div>
-          </section>
+          </section>}
+          {!isPrivateLocked && <section className="profile-social-counts" aria-label="Profile connections">
+            <button type="button" onClick={() => { setConnectionList("followers"); setConnectionsOpen(true); }}><strong>{followerProfiles.length}</strong><span>Followers</span></button>
+            <button type="button" onClick={() => { setConnectionList("following"); setConnectionsOpen(true); }}><strong>{followingProfiles.length}</strong><span>Following</span></button>
+          </section>}
+          {isPrivateLocked ? <div className="empty-library"><h3>Private profile</h3><p>Follow this profile to see its about section and soundtracks.</p></div> : <>
           <div className="section-toolbar profile-soundtracks-toolbar">
             <div className="list-title">
               <h2>{isOwnProfile ? "Your soundtracks" : `${profile.username}’s soundtracks`}</h2>
@@ -259,6 +286,7 @@ export default function ProfilePage({
               <p>{isOwnProfile ? "Soundtracks you create will appear here." : "This user has no public soundtracks yet."}</p>
             </div>
           )}
+          </>}
           {saved && <p className="profile-saved"><Check size={14} /> Profile saved</p>}
         </>
       )}
@@ -270,15 +298,17 @@ export default function ProfilePage({
             aria-modal="true"
             aria-labelledby="profile-delete-title"
             onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === "Escape") closeDeleteConfirmation(); }}
           >
             <div className="modal-head">
               <div>
-                <div className="eyebrow muted-eyebrow">ACCOUNT SECURITY</div>
-                <h2 id="profile-delete-title">Delete account</h2>
+                <div className="eyebrow muted-eyebrow">DELETE ACCOUNT</div>
+                <h2 id="profile-delete-title">Delete account?</h2>
               </div>
+              <button className="icon-button" type="button" onClick={closeDeleteConfirmation} aria-label="Close"><X size={20}/></button>
             </div>
             <form className="modal-form" onSubmit={deleteAccount}>
-              <p className="modal-intro">This permanently deletes your profile and all its soundtracks. Enter your username and password to confirm.</p>
+              <p className="modal-intro delete-confirmation-copy">Your profile and all its soundtracks will be permanently deleted. This cannot be undone. Enter your username and password to confirm.</p>
               <label className="field">
                 <span>Username</span>
                 <input required autoComplete="username" value={deleteUsername} onChange={(event) => setDeleteUsername(event.target.value)} />
@@ -289,9 +319,9 @@ export default function ProfilePage({
               </label>
               {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
               <div className="modal-footer">
-                <button type="button" className="button button-ghost" disabled={deleteBusy} onClick={closeDeleteConfirmation}>Cancel</button>
+                <button type="button" className="button button-outline" disabled={deleteBusy} onClick={closeDeleteConfirmation}>Cancel</button>
                 <button className="button button-danger" disabled={deleteBusy}>
-                  {deleteBusy ? "Deleting account…" : "Permanently delete account"}
+                  <Trash2 size={15}/>{deleteBusy ? "Deleting account…" : "Delete account"}
                 </button>
               </div>
             </form>
