@@ -2300,7 +2300,13 @@ function App() {
           initialContactId={socialMessageTargetId}
           ownProfileColor={currentProfile.avatar_color}
           userId={currentUser.id}
-          profiles={profiles.filter((profile) => socialPage === "moderation" && isModerator || (!blockedUserIds.includes(profile.id) && (profilePrivacy[profile.id] !== false || followRows.some((row) => row.status === "accepted" && row.follower_id === currentUser.id && row.followed_id === profile.id)))}
+          profiles={profiles.filter((profile) =>
+            (socialPage === "moderation" && isModerator) ||
+            (!blockedUserIds.includes(profile.id) && (
+              profilePrivacy[profile.id] !== false ||
+              followRows.some((row) => row.status === "accepted" && row.follower_id === currentUser.id && row.followed_id === profile.id)
+            ))
+          )}
           followedIds={followRows.filter((row) => row.follower_id === currentUser.id && row.status === "accepted").map((row) => row.followed_id)}
           soundtracks={soundtracks.filter((item) => socialPage === "moderation" && isModerator || !blockedUserIds.includes(item.ownerId))}
           favoriteIds={favoriteIds}
