@@ -25,6 +25,16 @@ export default function SoundtrackDiscussion({ soundtrackId, soundtrackName, own
       .then(({ data, error: queryError }) => { if (cancelled) return; if (queryError) setError(queryError.message); setComments((data || []) as CommentRow[]); });
     return () => { cancelled = true; };
   }, [soundtrackId, offlineMode, commentsEnabled, target?.id, target?.type]);
+  useEffect(() => {
+    const focusId = window.sessionStorage.getItem("soundtracker-focus-comment");
+    if (!focusId || !comments.some((comment) => comment.id === focusId)) return;
+    setCollapsed(false);
+    const timer = window.setTimeout(() => {
+      document.getElementById(`soundtracker-comment-${focusId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      window.sessionStorage.removeItem("soundtracker-focus-comment");
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [comments]);
   async function submit(event: React.FormEvent, parentComment: CommentRow | null = null) {
     event.preventDefault();
     if (!signedIn) { onSignIn(); return; }
@@ -62,7 +72,7 @@ export default function SoundtrackDiscussion({ soundtrackId, soundtrackName, own
   const authorName = (id:string) => profiles.find((profile) => profile.id === id)?.username || (id === ownerId ? ownerName : "Soundtracker user");
   function renderComment(comment: CommentRow): ReactNode {
     const children = comments.filter((item) => item.parent_comment_id === comment.id);
-    return <article className="discussion-comment" key={comment.id}>
+    return <article className="discussion-comment" id={`soundtracker-comment-${comment.id}`} key={comment.id}>
       <div className="comment-meta"><button onClick={() => onOpenProfile(comment.author_id)}>{authorName(comment.author_id)}</button><time>{new Date(comment.created_at).toLocaleString()}</time></div>
       {comment.parent_comment_id && <small className="comment-reply-tag">Reply</small>}
       <p>{comment.body.split(/(@[\w.-]+)/g).map((part,index) => {
