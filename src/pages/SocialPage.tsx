@@ -10,6 +10,9 @@ type Notice = { id: string; actor_id: string | null; notification_type: string; 
 type Message = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string; read_at: string | null };
 type Report = { id: string; reporter_id: string; target_type: string; target_id: string; reason: string; details: string; status: string; created_at: string };
 type ModerationTerm = { id: string; term: string; created_at: string };
+type ReportComment = { id: string; soundtrack_id: string; entity_id: string | null; entity_type: string | null; author_id: string; body: string };
+type ReportMessage = { id: string; sender_id: string; recipient_id: string; body: string };
+type ReportedTarget = ReportComment | ReportMessage;
 type Activity = { id: string; actor_id: string | null; soundtrack_id: string; activity_type: string; metadata: Record<string, string> | null; created_at: string };
 const FEED_ACTIVITY_TYPES = ["soundtrack_published", "soundtrack_updated", "entity_added", "entity_deleted"];
 
@@ -35,6 +38,9 @@ export default function SocialPage({
   const [messages, setMessages] = useState<Message[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [moderationTerms, setModerationTerms] = useState<ModerationTerm[]>([]);
+  const [reportedTargets, setReportedTargets] = useState<Record<string, ReportedTarget | null>>({});
+  const [blockedTermsExpanded, setBlockedTermsExpanded] = useState(false);
+  const [revealedModerationTermIds, setRevealedModerationTermIds] = useState<Set<string>>(() => new Set());
   const [newModerationTerm, setNewModerationTerm] = useState("");
   const [activities, setActivities] = useState<Activity[]>([]);
   const [selectedUserId, setSelectedUserId] = useState("");
@@ -92,7 +98,19 @@ export default function SocialPage({
       void supabase.from("soundtracker_content_reports").select("id, reporter_id, target_type, target_id, reason, details, status, created_at")
         .order("created_at", { ascending: false }).limit(250).then(({ data, error: queryError }) => {
           if (queryError) setError(queryError.message);
-          setReports((data || []) as Report[]);
+          const rows = (data || []) as Report[];
+          setReports(rows);
+          const commentIds = [...new Set(rows.filter((row) => row.target_type === "comment").map((row) => row.target_id))];
+          const messageIds = [...new Set(rows.filter((row) => row.target_type === "message").map((row) => row.target_id))];
+          void Promise.all([
+            commentIds.length ? supabase.from("soundtracker_comments").select("id, soundtrack_id, entity_id, entity_type, author_id, body").in("id", commentIds) : Promise.resolve({ data: [] }),
+            messageIds.length ? supabase.from("soundtracker_direct_messages").select("id, sender_id, recipient_id, body").in("id", messageIds) : Promise.resolve({ data: [] }),
+          ]).then(([comments, messages]) => {
+            const targets: Record<string, ReportedTarget | null> = {};
+            for (const id of commentIds) targets[`comment:${id}`] = ((comments.data || []) as ReportComment[]).find((item) => item.id === id) || null;
+            for (const id of messageIds) targets[`message:${id}`] = ((messages.data || []) as ReportMessage[]).find((item) => item.id === id) || null;
+            setReportedTargets(targets);
+          });
         });
       void supabase.from("soundtracker_moderation_terms").select("id, term, created_at")
         .order("term", { ascending: true }).then(({ data, error: queryError }) => {
@@ -160,7 +178,10 @@ export default function SocialPage({
   async function removeModerationTerm(term: ModerationTerm) {
     const { error: deleteError } = await supabase.from("soundtracker_moderation_terms").delete().eq("id", term.id);
     if (deleteError) setError(deleteError.message);
-    else setModerationTerms((all) => all.filter((item) => item.id !== term.id));
+    else {
+      setModerationTerms((all) => all.filter((item) => item.id !== term.id));
+      setRevealedModerationTermIds((all) => { const next = new Set(all); next.delete(term.id); return next; });
+    }
   }
 
   const title = kind === "following" ? "Following" : kind === "notifications" ? "Notifications" : kind === "messages" ? "Messages" : "Moderation";
@@ -206,15 +227,48 @@ export default function SocialPage({
           <input value={newModerationTerm} onChange={(event) => setNewModerationTerm(event.target.value)} minLength={2} maxLength={100} placeholder="Add a blocked word or phrase" aria-label="Blocked word or phrase" />
           <button className="button button-primary" type="submit" disabled={busy || !newModerationTerm.trim()}><Plus size={15}/> Add term</button>
         </form>
-        {moderationTerms.length ? <ul className="blocked-term-list">{moderationTerms.map((term) => <li key={term.id}><span>{term.term}</span><button type="button" className="icon-button" aria-label={`Remove ${term.term} from blocked terms`} title="Remove blocked term" onClick={() => void removeModerationTerm(term)}><Trash2 size={15}/></button></li>)}</ul> : <p className="social-empty">No blocked terms have been added yet. Add terms above to start filtering content.</p>}
+        {moderationTerms.length ? <>
+          <button type="button" className="blocked-term-toggle" aria-expanded={blockedTermsExpanded} onClick={() => setBlockedTermsExpanded((expanded) => !expanded)}>
+            {blockedTermsExpanded ? "Hide blocked words" : "Show blocked words"} ({moderationTerms.length})
+          </button>
+          {blockedTermsExpanded && <ul className="blocked-term-list">{moderationTerms.map((term) => {
+            const revealed = revealedModerationTermIds.has(term.id);
+            return <li key={term.id}>
+              <button type="button" className="blocked-term-reveal" aria-label={revealed ? "Hide blocked term" : "Reveal blocked term"} onClick={() => setRevealedModerationTermIds((all) => { const next = new Set(all); revealed ? next.delete(term.id) : next.add(term.id); return next; })}>
+                {revealed ? term.term : "••••••"}
+              </button>
+              <button type="button" className="icon-button" aria-label="Remove blocked term" title="Remove blocked term" onClick={() => void removeModerationTerm(term)}><Trash2 size={15}/></button>
+            </li>;
+          })}</ul>}
+        </> : <p className="social-empty">No blocked terms have been added yet. Add terms above to start filtering content.</p>}
       </section>
       <section className="moderation-queue">
         <div className="section-toolbar"><div className="list-title"><h2>Reports</h2></div><span>{reports.length} reports</span></div>
-        {reports.length ? reports.map((report) => <article className="moderation-report" key={report.id}>
-      <div className="moderation-report-heading"><strong>{report.target_type} report</strong><span>{report.status}</span><small>{new Date(report.created_at).toLocaleString()}</small></div>
-      <p><b>Reason:</b> {report.reason}</p><p><b>Reported item:</b> {report.target_id}</p><small>Submitted by {profiles.find((profile) => profile.id === report.reporter_id)?.username || "a user"}</small>
-      <div className="moderation-actions">{(report.target_type === "comment" || report.target_type === "message") && <button onClick={() => void removeReportedContent(report)}>Remove {report.target_type}</button>}<button onClick={() => void updateReportStatus(report, "reviewing")}>Mark reviewing</button><button onClick={() => void updateReportStatus(report, "resolved")}>Resolve</button><button onClick={() => void updateReportStatus(report, "dismissed")}>Dismiss</button></div>
-        </article>) : <p className="social-empty">No reports have been submitted.</p>}
+        {reports.length ? reports.map((report) => {
+          const target = reportedTargets[`${report.target_type}:${report.target_id}`];
+          const soundtrack = report.target_type === "soundtrack"
+            ? soundtracks.find((item) => item.id === report.target_id)
+            : report.target_type === "comment" && target && "soundtrack_id" in target
+              ? soundtracks.find((item) => item.id === target.soundtrack_id)
+              : undefined;
+          const profile = report.target_type === "user" ? profiles.find((item) => item.id === report.target_id) : undefined;
+          const targetEntity = target && "entity_id" in target && target.entity_id && soundtrack
+            ? [...soundtrack.storyItems, ...soundtrack.leitmotifs, ...soundtrack.tracks].find((item) => item.id === target.entity_id)
+            : undefined;
+          const messageSender = target && "sender_id" in target ? profiles.find((item) => item.id === target.sender_id) : undefined;
+          const messageRecipient = target && "recipient_id" in target ? profiles.find((item) => item.id === target.recipient_id) : undefined;
+          return <article className="moderation-report" key={report.id}>
+            <div className="moderation-report-heading"><strong>{report.target_type} report</strong><span>{report.status}</span><small>{new Date(report.created_at).toLocaleString()}</small></div>
+            <p><b>Reason:</b> {report.reason}</p>
+            {report.details && <p><b>Details:</b> {report.details}</p>}
+            {report.target_type === "user" && <p className="moderation-reported-target"><b>Reported user:</b> {profile ? <button className="social-notice-target inline" onClick={() => onOpenProfile(profile.id)}>{profile.username} · Open profile</button> : "User profile unavailable"}</p>}
+            {report.target_type === "soundtrack" && <p className="moderation-reported-target"><b>Reported soundtrack:</b> {soundtrack ? <button className="social-notice-target inline" onClick={() => onOpenSoundtrack(soundtrack)}>{soundtrack.name} · Open soundtrack</button> : "Soundtrack unavailable"}</p>}
+            {report.target_type === "comment" && <div className="moderation-target-content"><b>Reported comment:</b><blockquote>{target && "body" in target ? target.body : "Comment unavailable or deleted"}</blockquote>{target && "author_id" in target && <small>By {profiles.find((item) => item.id === target.author_id)?.username || "a user"}</small>}{soundtrack && <button className="social-notice-target inline" onClick={() => targetEntity ? onOpenEntity(soundtrack, targetEntity) : onOpenSoundtrack(soundtrack)}>{targetEntity ? `Open ${targetEntity.name}` : `Open ${soundtrack.name}`}</button>}</div>}
+            {report.target_type === "message" && <div className="moderation-target-content"><b>Reported message:</b><blockquote>{target && "body" in target ? target.body : "Message unavailable or deleted"}</blockquote>{target && "sender_id" in target && <small>From {messageSender?.username || "a user"} to {messageRecipient?.username || "a user"}</small>}</div>}
+            <small>Submitted by {profiles.find((item) => item.id === report.reporter_id)?.username || "a user"}</small>
+            <div className="moderation-actions">{(report.target_type === "comment" || report.target_type === "message") && <button onClick={() => void removeReportedContent(report)}>Remove {report.target_type}</button>}<button onClick={() => void updateReportStatus(report, "reviewing")}>Mark reviewing</button><button onClick={() => void updateReportStatus(report, "resolved")}>Resolve</button><button onClick={() => void updateReportStatus(report, "dismissed")}>Dismiss</button></div>
+          </article>;
+        }) : <p className="social-empty">No reports have been submitted.</p>}
       </section>
     </> : <p className="social-empty">This page is available to Soundtracker moderators.</p>)}
     {error && <p className="form-error" role="alert">{error}</p>}
