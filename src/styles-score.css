@@ -3803,29 +3803,53 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 @media (max-width: 740px) {
   .tracklist-album-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 8px;
   }
 
   .tracklist-album-heading-copy {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+
+  .tracklist-album-heading-main {
+    flex: 1 1 160px;
+  }
+
+  .tracklist-album-art {
+    flex-basis: 48px;
+    width: 48px;
+    height: 48px;
+  }
+
+  .tracklist-album-art:not(.has-cover-art)::before {
+    height: 36px;
   }
 
   .tracklist-album-actions {
-    align-self: flex-end;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
   }
 
   .tracklist-controls {
-    align-items: stretch;
+    align-items: center;
     flex-direction: column;
+    gap: 8px;
   }
 
   .tracklist-search {
     width: 100%;
     max-width: none;
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+    box-sizing: border-box;
+    flex: none;
   }
 
   .tracklist-view-toggle {

@@ -9,6 +9,7 @@ export interface StoryItemPageProps {
   onBack: () => void;
   backLabel: string;
   onEdit: () => void;
+  onCopyLink: () => void;
   onDelete: () => void;
   onNavigate: (entity: SoundtrackEntity) => void;
   profiles: UserProfile[];

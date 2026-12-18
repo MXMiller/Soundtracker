@@ -3,6 +3,7 @@ import {
   AudioLines,
   BookOpen,
   Clock3,
+  Copy,
   FileDown,
   Flag,
   Heart,
@@ -37,6 +38,7 @@ interface SoundtrackPageProps {
   backLabel: string;
   onToggleFavorite: () => void;
   onEditSoundtrack: () => void;
+  onCopyLink: () => void;
   onShare: () => void;
   onDeleteSoundtrack: () => void;
   onChangeSection: (section: SoundtrackSection) => void;
@@ -114,6 +116,7 @@ export default function SoundtrackPage({
   backLabel,
   onToggleFavorite,
   onEditSoundtrack,
+  onCopyLink,
   onShare,
   onDeleteSoundtrack,
   onChangeSection,
@@ -218,8 +221,16 @@ export default function SoundtrackPage({
               <Pencil className="action-edit-icon" size={16} />
             </button>
           )}
-          {signedIn && <button className="icon-button" aria-label="Report soundtrack" title="Report soundtrack" onClick={() => onReport("soundtrack", soundtrack.id)}><Flag size={16}/></button>}
-
+          <button
+            className="icon-button edit-icon-button copy-link-button"
+            style={{ "--edit-icon-color": soundtrack.nameColor } as CSSProperties}
+            type="button"
+            onClick={onCopyLink}
+            aria-label="Copy link to this soundtrack"
+            title="Copy link to this soundtrack"
+          >
+            <Copy size={16} />
+          </button>
           <button className="icon-button" aria-label="Export Markdown" title="Export Markdown" onClick={() => exportMarkdown(soundtrack)}>
             <FileDown size={16} />
           </button>
@@ -233,6 +244,7 @@ export default function SoundtrackPage({
               <Share2 size={16} />
             </button>
           )}
+          {signedIn && <button className="icon-button" aria-label="Report soundtrack" title="Report soundtrack" onClick={() => onReport("soundtrack", soundtrack.id)}><Flag size={16}/></button>}
           {canDelete && (
             <button className="icon-button delete-icon-button" aria-label="Delete soundtrack" title="Delete soundtrack" onClick={onDeleteSoundtrack}>
               <Trash2 size={16} />

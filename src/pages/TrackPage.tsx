@@ -9,6 +9,7 @@ export interface TrackPageProps {
   onBack: () => void;
   backLabel: string;
   onEdit: () => void;
+  onCopyLink: () => void;
   onDelete: () => void;
   onNavigate: (entity: SoundtrackEntity) => void;
   onEditTrackMotif: (motifId: string) => void;

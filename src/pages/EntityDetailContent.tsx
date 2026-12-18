@@ -5,6 +5,7 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Copy,
   ExternalLink,
   Music2,
   Pencil,
@@ -100,6 +101,7 @@ export function EntityDetailContent({
   backLabel,
   backLabelColor,
   onEdit,
+  onCopyLink,
   onDelete,
   onNavigate,
   onEditTrackMotif,
@@ -123,6 +125,7 @@ export function EntityDetailContent({
   backLabel: string;
   backLabelColor?: string;
   onEdit: () => void;
+  onCopyLink: () => void;
   onDelete: () => void;
   onNavigate: (entity: Entity) => void;
   onEditTrackMotif?: (motifId: string) => void;
@@ -309,52 +312,56 @@ export function EntityDetailContent({
           </div>
           {entity.description.trim() && <p>{entity.description}</p>}
         </div>
-        {(canEdit || onStepTrack) && (
-          <div className="entity-page-actions">
-            {onStepTrack && (
-              <>
-                <button
-                  className="button button-outline track-detail-step"
-                  onClick={() => onStepTrack(-1)}
-                  disabled={!canNavigateTracks}
-                  aria-label="Previous track"
-                  title={`Previous track · ${trackOrderMode === "albums" ? "album order" : "chronological order"}`}
-                >
-                  <ChevronLeft size={15} /> Prev
-                </button>
-                <button
-                  className="button button-outline track-detail-step"
-                  onClick={() => onStepTrack(1)}
-                  disabled={!canNavigateTracks}
-                  aria-label="Next track"
-                  title={`Next track · ${trackOrderMode === "albums" ? "album order" : "chronological order"}`}
-                >
-                  Next <ChevronRight size={15} />
-                </button>
-              </>
-            )}
-            {canEdit && (
-              <>
-                <button
-                  className="icon-button edit-icon-button entity-page-edit-button"
-                  style={{ "--edit-icon-color": entity.nameColor || active.nameColor } as CSSProperties}
-                  onClick={onEdit}
-                  aria-label="Edit page"
-                  title="Edit page"
-                >
-                  <Pencil className="action-edit-icon" size={15} />
-                </button>
-                <button
-                  className="icon-button delete-icon-button entity-page-delete-button"
-                  onClick={onDelete}
-                  aria-label="Delete page"
-                >
-                  <Trash2 size={17} />
-                </button>
-              </>
-            )}
-          </div>
-        )}
+        <div className="entity-page-actions">
+          {onStepTrack && (
+            <>
+              <button
+                className="button button-outline track-detail-step"
+                onClick={() => onStepTrack(-1)}
+                disabled={!canNavigateTracks}
+                aria-label="Previous track"
+                title={`Previous track · ${trackOrderMode === "albums" ? "album order" : "chronological order"}`}
+              >
+                <ChevronLeft size={15} /> Prev
+              </button>
+              <button
+                className="button button-outline track-detail-step"
+                onClick={() => onStepTrack(1)}
+                disabled={!canNavigateTracks}
+                aria-label="Next track"
+                title={`Next track · ${trackOrderMode === "albums" ? "album order" : "chronological order"}`}
+              >
+                Next <ChevronRight size={15} />
+              </button>
+            </>
+          )}
+          {canEdit && <button
+            className="icon-button edit-icon-button entity-page-edit-button"
+            style={{ "--edit-icon-color": entity.nameColor || active.nameColor } as CSSProperties}
+            onClick={onEdit}
+            aria-label="Edit page"
+            title="Edit page"
+          >
+            <Pencil className="action-edit-icon" size={15} />
+          </button>}
+          <button
+            className="icon-button edit-icon-button copy-link-button"
+            style={{ "--edit-icon-color": entity.nameColor || active.nameColor } as CSSProperties}
+            type="button"
+            onClick={onCopyLink}
+            aria-label="Copy link to this item"
+            title="Copy link to this item"
+          >
+            <Copy size={15} />
+          </button>
+          {canEdit && <button
+            className="icon-button delete-icon-button entity-page-delete-button"
+            onClick={onDelete}
+            aria-label="Delete page"
+          >
+            <Trash2 size={17} />
+          </button>}
+        </div>
       </section>
       <div className="entity-page-body">
         {isStory && (

@@ -47,6 +47,7 @@ export interface AppPageRouterProps {
   backLabelColor?: string;
   onToggleFavorite: (item: Soundtrack) => void;
   onEditSoundtrack: (item: Soundtrack) => void;
+  onCopyLink: () => void;
   onShare: () => void;
   onDeleteSoundtrack: (item: Soundtrack) => void;
   onChangeSection: (section: SoundtrackSection) => void;
@@ -120,6 +121,7 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       backLabel: props.backLabel,
       backLabelColor: props.backLabelColor,
       onEdit: () => props.onEditEntity(props.section, props.detail!),
+      onCopyLink: props.onCopyLink,
       onDelete: () => props.onDeleteEntity(props.section, props.detail!.id),
       onNavigate: props.onNavigateEntity,
       profiles: props.profiles,
@@ -166,6 +168,7 @@ export default function AppPageRouter(props: AppPageRouterProps) {
       backLabel={props.page === "explore" ? "explore" : "library"}
       onToggleFavorite={() => props.onToggleFavorite(soundtrack)}
       onEditSoundtrack={() => props.onEditSoundtrack(soundtrack)}
+      onCopyLink={props.onCopyLink}
       onShare={props.onShare}
       onDeleteSoundtrack={() => props.onDeleteSoundtrack(soundtrack)}
       onChangeSection={props.onChangeSection}

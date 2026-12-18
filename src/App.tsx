@@ -143,6 +143,69 @@ type CreatedItemNotice = {
 };
 const uid = () => `st-${Math.random().toString(36).slice(2, 9)}`;
 
+const sectionPath: Record<Section, string> = {
+  story: "story-items",
+  motifs: "leitmotifs",
+  tracks: "tracks",
+  board: "whiteboard",
+  activity: "activity",
+};
+const pathSection: Record<string, Section> = Object.fromEntries(
+  Object.entries(sectionPath).map(([section, path]) => [path, section]),
+) as Record<string, Section>;
+
+type ParsedAppRoute = {
+  page: Page;
+  soundtrackId?: string;
+  section?: Section;
+  entityId?: string | null;
+  profileId?: string;
+  about?: boolean;
+  download?: boolean;
+  socialPage?: SocialPageKind;
+};
+
+function parseAppPath(pathname: string): ParsedAppRoute {
+  const segments = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (segments[0] === "soundtracks" && segments[1]) {
+    const section = pathSection[segments[2]] || "tracks";
+    return { page: "library" as Page, soundtrackId: segments[1], section, entityId: segments[3] || null };
+  }
+  if (segments[0] === "users" && segments[1]) {
+    return { page: "explore" as Page, profileId: segments[1] };
+  }
+  if (segments[0] === "about") return { page: "library" as Page, about: true };
+  if (segments[0] === "download") return { page: "library" as Page, download: true };
+  if (["following", "notifications", "messages", "moderation"].includes(segments[0] || "")) {
+    return { page: "library" as Page, socialPage: segments[0] as SocialPageKind };
+  }
+  const page = segments[0] as Page | undefined;
+  return {
+    page: page === "explore" || page === "favorites" || page === "shared" ? page : "library",
+  };
+}
+
+function makeAppPath(values: {
+  page: Page;
+  activeId: string | null;
+  section: Section;
+  detailId: string | null;
+  profileId: string | null;
+  about: boolean;
+  download: boolean;
+  socialPage: SocialPageKind | null;
+}) {
+  if (values.activeId) {
+    const base = `/soundtracks/${encodeURIComponent(values.activeId)}/${sectionPath[values.section]}`;
+    return values.detailId ? `${base}/${encodeURIComponent(values.detailId)}` : base;
+  }
+  if (values.profileId) return `/users/${encodeURIComponent(values.profileId)}`;
+  if (values.about) return "/about";
+  if (values.download) return "/download";
+  if (values.socialPage) return `/${values.socialPage}`;
+  return values.page === "library" ? "/" : `/${values.page}`;
+}
+
 function normalizeSearchText(value: string) {
   return value
     .normalize("NFD")
@@ -271,6 +334,8 @@ function App() {
   const [page, setPage] = useState<Page>("library");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [section, setSection] = useState<Section>("tracks");
+  const [urlRouteReady, setUrlRouteReady] = useState(false);
+  const initialUrlApplied = useRef(false);
   const [searches, setSearches] = useState<Record<Page, string>>(() => {
     try {
       const saved = localStorage.getItem("soundtracker-page-searches");
@@ -732,6 +797,89 @@ function App() {
       || (profileViewId === currentUser.id ? currentProfile : null)
     : null;
   const active = soundtracks.find((item) => item.id === activeId) || null;
+  function applyUrlPath(pathname: string) {
+    const route = parseAppPath(pathname);
+    const nextPage = !session && !offlineMode && pathname === "/" ? "explore" : route.page;
+    const nextSoundtrack = route.soundtrackId
+      ? soundtracks.find((item) => item.id === route.soundtrackId)
+      : null;
+    const nextEntity = route.entityId && nextSoundtrack
+      ? [...nextSoundtrack.storyItems, ...nextSoundtrack.leitmotifs, ...nextSoundtrack.tracks]
+          .find((item) => item.id === route.entityId) || null
+      : null;
+    if (route.soundtrackId && !nextSoundtrack) {
+      showToast("This soundtrack is unavailable or you do not have access to it.");
+    } else if (route.entityId && !nextEntity) {
+      showToast("This item could not be found in the soundtrack.");
+    }
+    setPage(nextPage);
+    setActiveId(route.soundtrackId || null);
+    setSection(route.section || "tracks");
+    setDetail(nextEntity);
+    setDetailHistory([]);
+    setDetailReturnSection(null);
+    setProfileViewId(route.profileId || null);
+    setProfileReturnId(null);
+    setAboutOpen(Boolean(route.about));
+    setDownloadOpen(Boolean(route.download));
+    setSocialPage(route.socialPage || null);
+    setMobileNav(false);
+    if (nextEntity && "motifAppearances" in nextEntity && nextSoundtrack) {
+      setTrackDetailOrderMode("chronological");
+      setTrackDetailOrder(nextSoundtrack.trackOrder?.length
+        ? nextSoundtrack.trackOrder
+        : nextSoundtrack.tracks.map((track) => track.id));
+    }
+  }
+
+  useEffect(() => {
+    if (!dataReady || initialUrlApplied.current) return;
+    applyUrlPath(window.location.pathname);
+    initialUrlApplied.current = true;
+    setUrlRouteReady(true);
+  }, [dataReady, soundtracks]);
+
+  useEffect(() => {
+    if (!urlRouteReady) return;
+    const onPopState = () => applyUrlPath(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [urlRouteReady, soundtracks]);
+
+  useEffect(() => {
+    if (!urlRouteReady) return;
+    const nextPath = makeAppPath({
+      page,
+      activeId,
+      section,
+      detailId: detail?.id || null,
+      profileId: profileViewId,
+      about: aboutOpen,
+      download: downloadOpen,
+      socialPage,
+    });
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState(null, "", nextPath);
+    }
+  }, [urlRouteReady, page, activeId, section, detail?.id, profileViewId, aboutOpen, downloadOpen, socialPage]);
+
+  async function copyCurrentLink() {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("Link copied");
+    } catch {
+      const input = document.createElement("textarea");
+      input.value = url;
+      input.style.position = "fixed";
+      input.style.opacity = "0";
+      document.body.appendChild(input);
+      input.select();
+      const copied = document.execCommand("copy");
+      input.remove();
+      showToast(copied ? "Link copied" : "Could not copy link");
+    }
+  }
   const appearanceTrack = appearanceEditor
     ? soundtracks
         .find((item) =>
@@ -2387,6 +2535,7 @@ function App() {
           backLabelColor={detailHistory[detailHistory.length - 1]?.entity.nameColor || active?.nameColor}
           onToggleFavorite={toggleFavorite}
           onEditSoundtrack={(item) => openModal("soundtrack", item)}
+          onCopyLink={() => void copyCurrentLink()}
           onShare={() => openModal("share")}
           onDeleteSoundtrack={deleteSoundtrack}
           onChangeSection={(nextSection) => {
