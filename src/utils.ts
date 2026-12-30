@@ -111,6 +111,26 @@ export function getListeningLinkMetadata(rawUrl: string): Promise<ListeningLinkM
   return request;
 }
 
+async function getYoutubeArtworkUrl(thumbnailUrl: string): Promise<string> {
+  try {
+    const thumbnail = new URL(thumbnailUrl);
+    const videoId = thumbnail.pathname.match(/\/vi(?:_webp)?\/([\w-]{11})\//)?.[1];
+    if (!videoId || !/(^|\.)ytimg\.com$/i.test(thumbnail.hostname)) return thumbnailUrl;
+    const highResolution = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+    const widescreen = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+    // The oEmbed thumbnail is often a 4:3 image with black bars baked in.
+    // Prefer a widescreen image before cropping it into the square artwork frame.
+    return await new Promise<string>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image.naturalWidth >= 640 ? highResolution : widescreen);
+      image.onerror = () => resolve(widescreen);
+      image.src = highResolution;
+    });
+  } catch {
+    return thumbnailUrl;
+  }
+}
+
 async function fetchListeningLinkMetadata(rawUrl: string): Promise<ListeningLinkMetadata | null> {
   try {
     const url = new URL(rawUrl);
@@ -155,7 +175,10 @@ async function fetchListeningLinkMetadata(rawUrl: string): Promise<ListeningLink
     const metadata = await response.json() as { title?: unknown; author_name?: unknown; thumbnail_url?: unknown };
     const title = typeof metadata.title === "string" ? metadata.title.trim() : "";
     const author = typeof metadata.author_name === "string" ? metadata.author_name.trim() : "";
-    const imageUrl = typeof metadata.thumbnail_url === "string" ? metadata.thumbnail_url : undefined;
+    let imageUrl = typeof metadata.thumbnail_url === "string" ? metadata.thumbnail_url : undefined;
+    if (imageUrl && (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be")) {
+      imageUrl = await getYoutubeArtworkUrl(imageUrl);
+    }
     if (!title && !author && !imageUrl) return null;
     return { title, composers: author ? [author] : [], imageUrl };
   } catch {
