@@ -444,6 +444,10 @@ function App() {
     { entity: Entity; section: Section }[]
   >([]);
   const [toast, setToast] = useState("");
+  const [soundtrackSaveError, setSoundtrackSaveError] = useState("");
+  const [saveRetryVersion, setSaveRetryVersion] = useState(0);
+  const failedSoundtrackIds = useRef(new Set<string>());
+  const pendingSaveNotices = useRef(new Map<string, string>());
   const [createdItemNotice, setCreatedItemNotice] =
     useState<CreatedItemNotice | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
@@ -740,22 +744,55 @@ function App() {
     const orderRows = soundtracks
       .filter((item) => item.userLibraryOrder !== undefined)
       .map((item) => ({ user_id: session.user.id, soundtrack_id: item.id, sort_order: item.userLibraryOrder! }));
+    const handleSaveResult = (id: string, error: { message: string } | null) => {
+      if (!error) {
+        failedSoundtrackIds.current.delete(id);
+        if (!failedSoundtrackIds.current.size) setSoundtrackSaveError("");
+        const notice = pendingSaveNotices.current.get(id);
+        if (notice) {
+          pendingSaveNotices.current.delete(id);
+          showToast(notice);
+        }
+        return;
+      }
+      failedSoundtrackIds.current.add(id);
+      const moderated = /This text contains a word or phrase that is not allowed/i.test(error.message);
+      if (moderated && textEditedIds.has(id)) showToast("This text contains a word or phrase that is not allowed.");
+      setSoundtrackSaveError(moderated
+        ? "The soundtrack could not be saved. Check the imported names and descriptions, then retry."
+        : `The soundtrack could not be saved. ${error.message}`);
+      // Keep the visible edits available for retry, and compare them with the
+      // last saved version on the next attempt.
+      const snapshot = soundtrackPersistedSnapshotForUser.current;
+      const attempted = soundtracks.find((item) => item.id === id);
+      if (!snapshot || snapshot.userId !== userId || !attempted) return;
+      const latest = JSON.parse(snapshot.value) as Soundtrack[];
+      if (JSON.stringify(latest.find((item) => item.id === id)) !== JSON.stringify(attempted)) return;
+      const previous = previousSoundtracks.get(id);
+      const restored = latest.filter((item) => item.id !== id);
+      if (previous) restored.push(previous);
+      soundtrackPersistedSnapshotForUser.current = { userId, value: JSON.stringify(restored) };
+    };
     void (async () => {
       for (const row of ownedRows) {
-        const { error } = await supabase.from("soundtracker_soundtrack_documents").upsert(row);
-        if (error) reportPersistenceError(`Could not save soundtrack changes: ${error.message}`, textEditedIds.has(row.id));
+        const { id, ...values } = row;
+        // An upsert runs the INSERT moderation trigger even when the row exists.
+        const result = previousSoundtracks.has(id)
+          ? await supabase.from("soundtracker_soundtrack_documents").update(values).eq("id", id).select("id").maybeSingle()
+          : await supabase.from("soundtracker_soundtrack_documents").insert(row).select("id").single();
+        handleSaveResult(id, result.error || (!result.data ? { message: "The soundtrack could not be updated. Check your access permissions." } : null));
       }
       for (const row of editableRows) {
         const { id, ...values } = row;
-        const { error } = await supabase.from("soundtracker_soundtrack_documents").update(values).eq("id", id);
-        if (error) reportPersistenceError(`Could not save soundtrack changes: ${error.message}`, textEditedIds.has(row.id));
+        const { data, error } = await supabase.from("soundtracker_soundtrack_documents").update(values).eq("id", id).select("id").maybeSingle();
+        handleSaveResult(id, error || (!data ? { message: "The soundtrack could not be updated. Check your access permissions." } : null));
       }
       if (orderRows.length) {
         const { error } = await supabase.from("soundtracker_user_library_order").upsert(orderRows);
         if (error) setAuthMessage(`Could not save library order: ${error.message}`);
       }
     })();
-  }, [soundtracks, session?.user.id, dataReady]);
+  }, [soundtracks, session?.user.id, dataReady, saveRetryVersion]);
   useEffect(() => {
     if (!offlineMode || !dataReady) return;
     try {
@@ -1325,7 +1362,9 @@ function App() {
       })(),
       ...(cleanUrl ? { playlistLinks: [...new Set([...getSoundtrackPlaylistLinks(item), cleanUrl])] } : {}),
     }));
-    showToast(importedTracks.length ? `Album created with ${importedTracks.length} imported tracks` : "Album created");
+    const notice = importedTracks.length ? `Album created with ${importedTracks.length} imported tracks` : "Album created";
+    if (shouldImportTracks && cleanUrl && !offlineMode) pendingSaveNotices.current.set(active.id, notice);
+    else showToast(notice);
     return true;
   }
   function reorderItems(kind: "story" | "motifs", orderedIds: string[]) {
@@ -2407,6 +2446,13 @@ function App() {
             </button>
           </div>
         </header>
+
+        {soundtrackSaveError && (
+          <div className="soundtrack-save-error" role="alert">
+            <span>{soundtrackSaveError} Your changes are still open in this session.</span>
+            <button className="button button-outline" type="button" onClick={() => setSaveRetryVersion((version) => version + 1)}>Retry save</button>
+          </div>
+        )}
 
         {authPrompt && !session && !offlineMode && (
           <div className="guest-signin-prompt" role="status">
