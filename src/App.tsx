@@ -336,6 +336,7 @@ function App() {
   const [section, setSection] = useState<Section>("tracks");
   const [urlRouteReady, setUrlRouteReady] = useState(false);
   const initialUrlApplied = useRef(false);
+  const pendingTextEditIds = useRef(new Set<string>());
   const [searches, setSearches] = useState<Record<Page, string>>(() => {
     try {
       const saved = localStorage.getItem("soundtracker-page-searches");
@@ -706,6 +707,9 @@ function App() {
     const previousSnapshot = soundtrackPersistedSnapshotForUser.current;
     if (!previousSnapshot || previousSnapshot.userId !== userId || previousSnapshot.value === currentSnapshot) return;
     soundtrackPersistedSnapshotForUser.current = { userId, value: currentSnapshot };
+    const previousSoundtracks = new Map(
+      (JSON.parse(previousSnapshot.value) as Soundtrack[]).map((item) => [item.id, item]),
+    );
     const rows = soundtracks.map((item) => {
       const payload = { ...item };
       delete payload.userLibraryOrder;
@@ -720,22 +724,31 @@ function App() {
       created_at: item.createdAt,
       updated_at: item.updatedAt,
     }; });
-    const ownedRows = rows.filter((row) => row.owner_id === session.user.id);
-    const editableRows = rows.filter((row) => row.owner_id !== session.user.id && (
+    const changedRows = rows.filter((row) => {
+      const previous = previousSoundtracks.get(row.id);
+      if (!previous) return true;
+      const previousPayload = { ...previous };
+      delete previousPayload.userLibraryOrder;
+      return JSON.stringify(previousPayload) !== JSON.stringify(row.payload);
+    });
+    const ownedRows = changedRows.filter((row) => row.owner_id === session.user.id);
+    const editableRows = changedRows.filter((row) => row.owner_id !== session.user.id && (
       row.visibility === "open" || row.payload.collaborators[session.user.id] === "edit"
     ));
+    const textEditedIds = new Set(changedRows.filter((row) => pendingTextEditIds.current.has(row.id)).map((row) => row.id));
+    changedRows.forEach((row) => pendingTextEditIds.current.delete(row.id));
     const orderRows = soundtracks
       .filter((item) => item.userLibraryOrder !== undefined)
       .map((item) => ({ user_id: session.user.id, soundtrack_id: item.id, sort_order: item.userLibraryOrder! }));
     void (async () => {
-      if (ownedRows.length) {
-        const { error } = await supabase.from("soundtracker_soundtrack_documents").upsert(ownedRows);
-        if (error) reportPersistenceError(`Could not save soundtrack changes: ${error.message}`);
+      for (const row of ownedRows) {
+        const { error } = await supabase.from("soundtracker_soundtrack_documents").upsert(row);
+        if (error) reportPersistenceError(`Could not save soundtrack changes: ${error.message}`, textEditedIds.has(row.id));
       }
       for (const row of editableRows) {
         const { id, ...values } = row;
         const { error } = await supabase.from("soundtracker_soundtrack_documents").update(values).eq("id", id);
-        if (error) reportPersistenceError(`Could not save soundtrack changes: ${error.message}`);
+        if (error) reportPersistenceError(`Could not save soundtrack changes: ${error.message}`, textEditedIds.has(row.id));
       }
       if (orderRows.length) {
         const { error } = await supabase.from("soundtracker_user_library_order").upsert(orderRows);
@@ -1141,7 +1154,7 @@ function App() {
   function reorderSoundtrackAlbums(orderedAlbumIds: string[]) {
     patchActive((item) => ({ ...item, albumOrder: orderedAlbumIds }));
   }
-  function editSoundtrackAlbum(id: string, name: string, playlistUrl: string, requestedOrder: number, composers: string[], description: string): boolean {
+  function editSoundtrackAlbum(id: string, name: string, playlistUrl: string, requestedOrder: number, composers: string[], description: string, textEdited = false): boolean {
     const cleanName = name.trim();
     const cleanUrl = playlistUrl.trim();
     if (!active || !cleanName) return false;
@@ -1150,6 +1163,7 @@ function App() {
       showToast("That album or playlist is already in this soundtrack");
       return false;
     }
+    if (textEdited) pendingTextEditIds.current.add(active.id);
     patchActive((item) => {
       const previousAlbums = getSoundtrackAlbums(item);
       const previous = previousAlbums.find((album) => album.id === id);
@@ -1240,7 +1254,7 @@ function App() {
       return userLibraryOrder === undefined ? item : { ...item, userLibraryOrder };
     }));
   }
-  async function addSoundtrackAlbum(name: string, playlistUrl: string, requestedOrder: number, composers: string[], description: string, shouldImportTracks = false): Promise<boolean> {
+  async function addSoundtrackAlbum(name: string, playlistUrl: string, requestedOrder: number, composers: string[], description: string, shouldImportTracks = false, textEdited = false): Promise<boolean> {
     const cleanName = name.trim();
     if (!active || !cleanName) return false;
     const cleanUrl = playlistUrl.trim();
@@ -1295,6 +1309,7 @@ function App() {
       }
     }
     const id = uid();
+    if (textEdited) pendingTextEditIds.current.add(active.id);
     importedTracks = importedTracks.map((track) => ({ ...track, albumId: id }));
     patchActive((item) => ({
       ...item,
@@ -1346,10 +1361,14 @@ function App() {
     setCreatedItemNotice(null);
     setToast(message);
   }
-  function reportPersistenceError(message: string) {
+  function reportPersistenceError(message: string, allowModerationToast = true) {
     if (/This text contains a word or phrase that is not allowed/i.test(message)) {
-      setAuthMessage("");
-      showToast(message);
+      if (allowModerationToast) {
+        setAuthMessage("");
+        showToast("This text contains a word or phrase that is not allowed.");
+      } else {
+        setAuthMessage("Could not save changes. Please try again.");
+      }
       return;
     }
     setAuthMessage(message);
@@ -1368,8 +1387,9 @@ function App() {
     setModal(kind === "story" ? "story" : kind === "motif" ? "motif" : "track");
     setShowCreateItemPicker(false);
   }
-  function saveSoundtrack(values: Partial<Soundtrack>) {
+  function saveSoundtrack(values: Partial<Soundtrack>, textEdited = false) {
     if (editing && "ownerId" in editing) {
+      if (textEdited) pendingTextEditIds.current.add(editing.id);
       setSoundtracks((all) =>
         all.map((item) =>
           item.id === editing.id
@@ -1452,6 +1472,7 @@ function App() {
         tracks: values.tracks || [],
         trackOrder: values.tracks?.map((track) => track.id) || [],
       };
+      if (textEdited) pendingTextEditIds.current.add(item.id);
       setSoundtracks((all) => [...all, item]);
       setAboutOpen(false);
       setDownloadOpen(false);
@@ -1467,11 +1488,13 @@ function App() {
   function saveEntity(
     kind: "story" | "motif" | "track",
     value: Record<string, unknown>,
+    textEdited = false,
   ) {
     const target = soundtracks.find(
       (item) => item.id === (entitySoundtrackId || activeId),
     );
     if (!target) return;
+    if (textEdited) pendingTextEditIds.current.add(target.id);
     const collection =
       kind === "story"
         ? "storyItems"
@@ -1654,12 +1677,14 @@ function App() {
     trackId: string,
     motifId: string,
     appearances: TrackMotifAppearance[],
+    textEdited = false,
   ) {
     const soundtrack = soundtracks.find((item) =>
       item.tracks.some((track) => track.id === trackId),
     );
     const track = soundtrack?.tracks.find((item) => item.id === trackId);
     if (!soundtrack || !track) return;
+    if (textEdited) pendingTextEditIds.current.add(soundtrack.id);
 
     const updatedTrack: Track = {
       ...track,
@@ -1897,13 +1922,14 @@ function App() {
       .select("id, username, description, profile_image_file_path, avatar_color")
       .single();
     if (error) {
-      reportPersistenceError(`Could not save profile: ${error.message}`);
+      reportPersistenceError(`Could not save profile: ${error.message}`,
+        values.username.trim() !== currentProfile.username || values.description.trim() !== (currentProfile.description || ""));
       throw error;
     }
     const { error: settingsError } = await supabase.from("soundtracker_profile_settings")
       .upsert({ user_id: currentUser.id, is_public: values.profileIsPublic, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (settingsError) {
-      reportPersistenceError(`Could not save profile visibility: ${settingsError.message}`);
+      reportPersistenceError(`Could not save profile visibility: ${settingsError.message}`, false);
       throw settingsError;
     }
     setProfilePrivacy((all) => ({ ...all, [currentUser.id]: values.profileIsPublic }));
@@ -2683,11 +2709,12 @@ function App() {
           motifNameColor={appearanceMotif.nameColor}
           initialAppearances={appearanceValues}
           onClose={() => setAppearanceEditor(null)}
-          onSave={(values) =>
+          onSave={(values, textEdited) =>
             saveTrackMotifAppearance(
               appearanceEditor.trackId,
               appearanceEditor.motifId,
               values,
+              textEdited,
             )
           }
         />
@@ -2838,17 +2865,19 @@ function ModalView({
   editing: Entity | Soundtrack | null;
   active: Soundtrack | null;
   onClose: () => void;
-  onSaveSoundtrack: (values: Partial<Soundtrack>) => void;
+  onSaveSoundtrack: (values: Partial<Soundtrack>, textEdited?: boolean) => void;
   canImportPlaylistTracks: boolean;
   onSaveEntity: (
     kind: "story" | "motif" | "track",
     value: Record<string, unknown>,
+    textEdited?: boolean,
   ) => void;
   onImport: (file?: File) => void;
   onPickImport: () => void;
   onShare: (users: Record<string, "view" | "comment" | "edit">) => void;
   profiles: UserProfile[];
 }) {
+  const textEdited = useRef(false);
   const soundtrackEditing =
     modal === "soundtrack" && editing && "ownerId" in editing
       ? (editing as Soundtrack)
@@ -3244,7 +3273,7 @@ function ModalView({
       playlistLinks: savedLinks,
       tracks,
       visibility,
-    });
+    }, textEdited.current);
   };
   const importPlaylistTracks = async () => {
     if (!canImportPlaylistTracks) {
@@ -3441,7 +3470,7 @@ function ModalView({
         motifIds: selectedMotifs,
         trackIds: selectedTracks,
         imageUrl: editing && "imageUrl" in editing ? editing.imageUrl : "",
-      });
+      }, textEdited.current);
     if (modal === "motif")
       onSaveEntity("motif", {
         name: entityName.trim(),
@@ -3462,7 +3491,7 @@ function ModalView({
         storyItemIds: selectedStories,
         derivedFromIds: derivedFrom,
         trackIds: selectedTracks,
-      });
+      }, textEdited.current);
     if (modal === "track")
       onSaveEntity("track", {
         name: entityName.trim(),
@@ -3494,7 +3523,7 @@ function ModalView({
             }
           );
         }),
-      });
+      }, textEdited.current);
   };
   const title =
     modal === "soundtrack"
@@ -3534,7 +3563,13 @@ function ModalView({
             <X size={20} />
           </button>
         </div>
-        <form onSubmit={submit} className="modal-form">
+        <form onSubmit={submit} className="modal-form" onChangeCapture={(event) => {
+          const input = event.target;
+          if (input instanceof HTMLTextAreaElement ||
+            (input instanceof HTMLInputElement && input.type === "text" && !input.closest(".color-picker-popover"))) {
+            textEdited.current = true;
+          }
+        }}>
           {modal === "soundtrack" && (
             <>
               <Field label="Soundtrack name *">
@@ -4263,9 +4298,10 @@ function TrackMotifAppearanceEditor({
   motifNameColor?: string;
   initialAppearances: TrackMotifAppearance[];
   onClose: () => void;
-  onSave: (appearances: TrackMotifAppearance[]) => void;
+  onSave: (appearances: TrackMotifAppearance[], textEdited: boolean) => void;
 }) {
   const [appearances, setAppearances] = useState(initialAppearances);
+  const textEdited = useRef(false);
 
   function updateAppearance(
     id: string,
@@ -4310,6 +4346,9 @@ function TrackMotifAppearanceEditor({
         </div>
         <form
           className="modal-form"
+          onChangeCapture={(event) => {
+            if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) textEdited.current = true;
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             onSave(
@@ -4318,6 +4357,7 @@ function TrackMotifAppearanceEditor({
                 appearanceInTrack: appearance.appearanceInTrack.trim(),
                 appearanceInStory: appearance.appearanceInStory.trim(),
               })),
+              textEdited.current,
             );
           }}
         >

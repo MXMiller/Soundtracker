@@ -1,5 +1,5 @@
 import { ExternalLink, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { TrackCard } from "../components/EntityCards";
 import { useLinkArtwork } from "../components/useLinkArtwork";
@@ -28,8 +28,8 @@ interface TracksPageProps {
   onDelete: (id: string) => void;
   onAddTrack: () => void;
   canImportPlaylistTracks: boolean;
-  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string, importTracks?: boolean) => boolean | Promise<boolean>;
-  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string, importTracks?: boolean, textEdited?: boolean) => boolean | Promise<boolean>;
+  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string, textEdited?: boolean) => boolean;
   onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   onReorder: (orderedTrackIds: string[], albumId: string, draggedTrackId: string) => void;
@@ -74,6 +74,7 @@ export default function TracksPage({
   const [trackDropTarget, setTrackDropTarget] = useState<TrackDropTarget | null>(null);
   const [albumDropTarget, setAlbumDropTarget] = useState<AlbumDropTarget | null>(null);
   const [albumForm, setAlbumForm] = useState<{ id: string | null; name: string; playlistUrl: string; order: string; composers: string; description: string } | null>(null);
+  const albumTextEdited = useRef(false);
   const [albumMetadataPrompt, setAlbumMetadataPrompt] = useState<{ url: string; title: string; composers: string[] } | null>(null);
   const [loadingAlbumMetadata, setLoadingAlbumMetadata] = useState(false);
   const [albumImportPrompt, setAlbumImportPrompt] = useState(false);
@@ -139,6 +140,7 @@ export default function TracksPage({
   const visibleTrackOrder = (view === "chronological" ? visibleChronologicalTracks : visibleAlbumOrder)
     .map((track) => track.id);
   function openAlbumEditor(album?: SoundtrackAlbum) {
+    albumTextEdited.current = false;
     const currentIndex = album ? albums.findIndex((item) => item.id === album.id) : -1;
     setAlbumForm({
       id: album?.id || null,
@@ -183,8 +185,8 @@ export default function TracksPage({
     setImportingAlbumTracks(importTracks);
     try {
       const saved = albumForm.id
-        ? onEditAlbum(albumForm.id, albumForm.name, albumForm.playlistUrl, order, composers, albumForm.description.trim())
-        : await onAddAlbum(albumForm.name, albumForm.playlistUrl, order, composers, albumForm.description.trim(), importTracks);
+        ? onEditAlbum(albumForm.id, albumForm.name, albumForm.playlistUrl, order, composers, albumForm.description.trim(), albumTextEdited.current)
+        : await onAddAlbum(albumForm.name, albumForm.playlistUrl, order, composers, albumForm.description.trim(), importTracks, albumTextEdited.current);
       if (saved) {
         setAlbumForm(null);
         setAlbumImportPrompt(false);
@@ -565,7 +567,10 @@ export default function TracksPage({
                 <X size={20} />
               </button>
             </div>
-            <form className="modal-form" onSubmit={saveAlbumForm}>
+            <form className="modal-form" onSubmit={saveAlbumForm} onChangeCapture={(event) => {
+              const input = event.target;
+              if (input instanceof HTMLTextAreaElement || (input instanceof HTMLInputElement && input.type === "text")) albumTextEdited.current = true;
+            }}>
               <label className="field">
                 <span>Album name *</span>
                 <input

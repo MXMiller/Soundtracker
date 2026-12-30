@@ -47,8 +47,8 @@ interface SoundtrackPageProps {
   onDeleteEntity: (section: SoundtrackSection, id: string) => void;
   onAddEntity: (section: SoundtrackSection) => void;
   canImportPlaylistTracks: boolean;
-  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string, importTracks?: boolean) => boolean | Promise<boolean>;
-  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string) => boolean;
+  onAddAlbum: (name: string, playlistUrl: string, order: number, composers: string[], description: string, importTracks?: boolean, textEdited?: boolean) => boolean | Promise<boolean>;
+  onEditAlbum: (id: string, name: string, playlistUrl: string, order: number, composers: string[], description: string, textEdited?: boolean) => boolean;
   onDeleteAlbum: (id: string, name: string) => void;
   onReorderAlbums: (orderedAlbumIds: string[]) => void;
   onOpenProfile: (userId: string) => void;
