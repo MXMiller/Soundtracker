@@ -51,6 +51,18 @@ function timestampSeconds(timestamp: string): number | null {
   return null;
 }
 
+function firstAppearanceTime(connection: Track["motifAppearances"][number]): number | null {
+  let earliest: number | null = null;
+  for (const appearance of getTrackMotifAppearances(connection)) {
+    const timestamps = appearance.appearanceInTrack?.match(/\b(?:\d+:)?\d{1,3}:\d{2}\b/g) || [];
+    for (const timestamp of timestamps) {
+      const seconds = timestampSeconds(timestamp);
+      if (seconds !== null && (earliest === null || seconds < earliest)) earliest = seconds;
+    }
+  }
+  return earliest;
+}
+
 function renderTrackTimestampText(
   text: string,
   onSeek?: (seconds: number) => void,
@@ -148,6 +160,18 @@ export function EntityDetailContent({
   };
   const isStory = section === "story",
     isMotif = section === "motifs";
+  const motifOrder = new Map(active.leitmotifs.map((motif, index) => [motif.id, index]));
+  const orderedTrackConnections = !isStory && !isMotif
+    ? (entity as Track).motifAppearances
+        .map((connection) => ({ connection, time: firstAppearanceTime(connection) }))
+        .sort((a, b) => {
+          if (a.time !== null && b.time !== null && a.time !== b.time) return a.time - b.time;
+          if (a.time !== null && b.time === null) return -1;
+          if (a.time === null && b.time !== null) return 1;
+          return (motifOrder.get(a.connection.leitmotifId) ?? Infinity) - (motifOrder.get(b.connection.leitmotifId) ?? Infinity);
+        })
+        .map(({ connection }) => connection)
+    : [];
   const StoryIcon = isStory ? getStoryItemIcon((entity as StoryItem).type) : BookOpen;
   const relatedMotifs = isStory
     ? (entity as StoryItem).motifIds
@@ -304,7 +328,7 @@ export function EntityDetailContent({
                   )}
                   <InfoBlock label="Type" value={(entity as Track).trackType || "Score"} />
                   {(entity as Track).musicalKey && (
-                    <InfoBlock label="Key" value={(entity as Track).musicalKey || ""} />
+                    <InfoBlock label="Keys" value={(entity as Track).musicalKey || ""} />
                   )}
                 </div>
               </>
@@ -424,7 +448,7 @@ export function EntityDetailContent({
               <h4>Features</h4>
               {(entity as Track).motifAppearances.length ? (
                 <div className="track-connection-list">
-                  {(entity as Track).motifAppearances.map((association) => {
+                  {orderedTrackConnections.map((association) => {
                     const motif = active.leitmotifs.find(
                       (item) => item.id === association.leitmotifId,
                     );

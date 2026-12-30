@@ -3544,7 +3544,7 @@ function ModalView({
         nameColor: nameColor || undefined,
         trackType,
         description: entityDescription,
-        musicalKey,
+        musicalKey: musicalKey.split(",").map((key) => key.trim()).filter(Boolean).join(", "),
         albumId: trackAlbumId,
         playlistUrl: trackAlbums.find((album) => album.id === trackAlbumId)?.playlistUrl || (newTrackAlbum?.id === trackAlbumId ? newTrackAlbum.playlistUrl : "") || "",
         albumToCreate: newTrackAlbum?.id === trackAlbumId ? newTrackAlbum : undefined,
@@ -4067,11 +4067,11 @@ function ModalView({
                   onChange={setTrackComposers}
                 />
               </Field>
-              <Field label="Key">
+              <Field label="Associated keys" hint="Separate multiple keys with commas">
                 <input
                   value={musicalKey}
                   onChange={(e) => setMusicalKey(e.target.value)}
-                  placeholder="e.g. D minor"
+                  placeholder="e.g. D minor, F major"
                 />
               </Field>
               <Field label="Description">

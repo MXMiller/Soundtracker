@@ -510,16 +510,16 @@ export function TrackCard({
       </div>
       <div className="track-features">
         <small>leitmotifs</small>
-        {features.length > 0 && (
+        {(features.length > 0 || item.musicalKey) && (
           <div className="track-feature-content">
-            <span className="track-feature-names">
+            {features.length > 0 && <span className="track-feature-names">
               {features.map((motif, index) => (
                 <Fragment key={motif.id}>
                   <span style={{ color: motif.nameColor }}>{motif.name}</span>
                   {index < features.length - 1 ? ", " : ""}
                 </Fragment>
               ))}
-            </span>
+            </span>}
             {item.musicalKey && (
               <span className="track-key-signature">
                 <Music2 size={12} /> {item.musicalKey}
