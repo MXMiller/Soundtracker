@@ -530,6 +530,17 @@ export function EntityDetailContent({
               )}
             </div>
             <RelatedBlock
+              title="Associated story items"
+              empty="No story items linked yet"
+              rows={active.storyItems.filter((story) => (story.trackIds || []).includes(entity.id))}
+              icon={<BookOpen size={15} />}
+              getIcon={(row) => {
+                const Icon = getStoryItemIcon((row as StoryItem).type);
+                return <Icon size={15} />;
+              }}
+              onClick={onNavigate}
+            />
+            <RelatedBlock
               title="Related tracks"
               empty="No related tracks yet"
               rows={relatedTracks}

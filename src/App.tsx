@@ -1559,7 +1559,7 @@ function App() {
     const entityValues = kind === "motif"
       ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "trackIds"))
       : kind === "track"
-        ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "albumToCreate"))
+        ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "albumToCreate" && key !== "storyItemIds"))
         : value;
     const entity = { ...(editing || {}), ...entityValues, id } as Entity;
     let savedEntity = entity;
@@ -1665,6 +1665,13 @@ function App() {
         });
       }
       if (kind === "track") {
+        const selectedStoryIds = new Set(Array.isArray(value.storyItemIds) ? value.storyItemIds as string[] : []);
+        next.storyItems = next.storyItems.map((story) => ({
+          ...story,
+          trackIds: selectedStoryIds.has(story.id)
+            ? Array.from(new Set([...(story.trackIds || []), id]))
+            : (story.trackIds || []).filter((trackId) => trackId !== id),
+        }));
         const isNewTrack = !target.tracks.some((track) => track.id === id);
         const currentIds = new Set(next.tracks.map((track) => track.id));
         if (isNewTrack) {
@@ -3248,7 +3255,10 @@ function ModalView({
         : [],
   );
   const [selectedStories, setSelectedStories] = useState<string[]>(
-    editing && "storyItemIds" in editing ? editing.storyItemIds : [],
+    editing && "storyItemIds" in editing ? editing.storyItemIds
+      : editing && "motifAppearances" in editing && active
+        ? active.storyItems.filter((story) => (story.trackIds || []).includes(editing.id)).map((story) => story.id)
+        : [],
   );
   const [derivedFrom, setDerivedFrom] = useState<string[]>(
     editing && "derivedFromIds" in editing ? editing.derivedFromIds : [],
@@ -3554,6 +3564,7 @@ function ModalView({
           .map((x) => x.trim())
           .filter(Boolean),
         listeningUrl: trackLink,
+        storyItemIds: selectedStories,
         relatedTrackIds: selectedRelatedTracks,
         motifAppearances: selectedMotifs.map((id) => {
           const existing =
@@ -4097,6 +4108,18 @@ function ModalView({
                   <p className="field-note">
                     Create a leitmotif first to link it here.
                   </p>
+                )}
+              </Field>
+              <Field label="Associated story items">
+                {active?.storyItems.length ? (
+                  <CheckList
+                    className="associated-check-list"
+                    items={active.storyItems.map((story) => ({ id: story.id, name: story.name, nameColor: story.nameColor }))}
+                    selected={selectedStories}
+                    onChange={setSelectedStories}
+                  />
+                ) : (
+                  <p className="field-note">Create a story item first to link it here.</p>
                 )}
               </Field>
               <Field label="Related tracks">

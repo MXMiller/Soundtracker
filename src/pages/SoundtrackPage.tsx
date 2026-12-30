@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   AudioLines,
   BookOpen,
+  CalendarDays,
   Clock3,
   Copy,
   FileDown,
@@ -188,6 +189,9 @@ export default function SoundtrackPage({
           </div>
           {soundtrack.description.trim() && <p>{soundtrack.description}</p>}
           <div className="hero-meta">
+            {soundtrack.createdAt && !Number.isNaN(Date.parse(soundtrack.createdAt)) && (
+              <span><CalendarDays size={14} /> Created on {niceDate(soundtrack.createdAt)}</span>
+            )}
             <span>
               <Clock3 size={14} /> Updated {niceDate(soundtrack.updatedAt)}
             </span>
