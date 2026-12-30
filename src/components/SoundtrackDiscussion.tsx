@@ -96,7 +96,7 @@ export default function SoundtrackDiscussion({ soundtrackId, soundtrackName, own
     <div className="discussion-heading"><div><div className="eyebrow muted-eyebrow">COMMUNITY</div><h2>Discussion</h2><p>{target ? `Talk about ${target.name}.` : `Talk about ${soundtrackName} with people.`}</p></div><div className="discussion-heading-actions"><span><MessageCircle size={15} /> {comments.length}</span><button type="button" className="discussion-collapse-button" aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>{collapsed ? "Show comments" : "Hide comments"}<ChevronDown size={15} className={collapsed ? "" : "is-open"}/></button></div></div>
     {!collapsed && <>
       {canComment || showSignInPrompt ? <form className="discussion-form" onSubmit={(event) => void submit(event)}>
-          <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} rows={3} placeholder={signedIn ? `Comment on ${target?.name || soundtrackName}… Use @username to mention someone.` : "Sign in to join the discussion."} />
+          <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} rows={3} placeholder={signedIn ? `Comment on ${target?.name || soundtrackName}. Use @username to mention someone.` : "Sign in to join the discussion."} />
           <button className="button button-primary" disabled={busy || (signedIn && !body.trim())} type="submit">{signedIn ? <><Send size={15}/> Post comment</> : "Sign in to comment"}</button>
         </form> : <p className="discussion-owner-only-note">Only the owner and users with comment access can comment.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
