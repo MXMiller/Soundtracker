@@ -1,3 +1,4 @@
+import PasswordInput from "../components/PasswordInput";
 import { useState } from "react";
 import { ArrowLeft, Ban, Check, Flag, KeyRound, MessageCircle, Moon, Pencil, Save, Sun, Trash2, UserCheck, UserPlus, X } from "lucide-react";
 import { SoundtrackCard } from "../components/EntityCards";
@@ -315,7 +316,7 @@ export default function ProfilePage({
               </label>
               <label className="field">
                 <span>Password</span>
-                <input required type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+                <PasswordInput required autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
               </label>
               {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
               <div className="modal-footer">

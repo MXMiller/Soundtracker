@@ -1,3 +1,4 @@
+import PasswordInput from "../components/PasswordInput";
 import { useState } from "react";
 import { AudioLines, Check, KeyRound } from "lucide-react";
 
@@ -57,11 +58,11 @@ export default function PasswordChangePage({
             <form onSubmit={saveNewPassword}>
               <label className="field">
                 <span>New password</span>
-                <input required minLength={6} type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+                <PasswordInput required minLength={6} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
               </label>
               <label className="field">
                 <span>Confirm new password</span>
-                <input required minLength={6} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+                <PasswordInput required minLength={6} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
               </label>
               {error && <p className="auth-message" role="alert">{error}</p>}
               <button className="button button-primary auth-submit" disabled={busy}>
